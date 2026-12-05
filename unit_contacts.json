@@ -201,6 +201,16 @@
       "phone": "02-8674-1111 #67083～67087",
       "source": "https://crm.ntpu.edu.tw/",
       "members": "https://crm.ntpu.edu.tw/index.php?option=module&lang=cht&task=showlist&id=76"
+    },
+    "colaw": {
+      "phone": "02-8674-1111 #67655",
+      "source": "https://new.ntpu.edu.tw/law",
+      "members": "https://new.ntpu.edu.tw/law/members"
+    },
+    "law": {
+      "phone": "三峽 02-8674-1111 #67668（學士班）、#67667（碩博士班）；民生 02-2502-4654 #18311（進修學士班）",
+      "source": "https://www.law.ntpu.edu.tw/page/JMhSQ99SUN7i",
+      "members": "https://www.law.ntpu.edu.tw/teacher?cate=3"
     }
   }
 }

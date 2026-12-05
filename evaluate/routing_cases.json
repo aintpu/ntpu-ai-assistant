@@ -798,6 +798,38 @@
         "coss"
       ],
       "note": ""
+    },
+    {
+      "id": "R100",
+      "question": "法律系有哪些專任老師？",
+      "accept": [
+        "law"
+      ],
+      "note": "不可歸人事室"
+    },
+    {
+      "id": "R101",
+      "question": "法學院院長是誰？",
+      "accept": [
+        "colaw"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R102",
+      "question": "勞動法研究中心有哪些老師？",
+      "accept": [
+        "law"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R103",
+      "question": "比較法資料中心在做什麼？",
+      "accept": [
+        "colaw"
+      ],
+      "note": ""
     }
   ]
 }

@@ -40,6 +40,7 @@ DEPT_TO_MCP_UNIT = {
     "coss": "social-sciences",  # 社會科學學院（new.ntpu.edu.tw/social-sciences）
     "econ": "econ",  # 經濟學系（econ.ntpu.edu.tw）
     "soc": "sociology", "sw": "sw", "crm": "crm",  # 社會學系、社會工作學系、犯罪學研究所
+    "colaw": "law", "law": "lawdept",  # 法律學院（new.ntpu.edu.tw/law）、法律學系（www.law.ntpu.edu.tw）
 }
 
 
@@ -87,6 +88,8 @@ DEPT_TO_MCP_RECORD_UNITS = {
     "soc": (None, None),
     "sw": (None, None),
     "crm": (None, None),
+    "colaw": (None, None),
+    "law": (None, None),
 }
 
 
@@ -132,6 +135,7 @@ DEPT_TO_MCP_PAGE_UNIT = {
     "coss": "social-sciences",
     "econ": "econ",
     "soc": "sociology", "sw": "sw", "crm": "crm",
+    "colaw": "law", "law": "lawdept",
 }
 
 

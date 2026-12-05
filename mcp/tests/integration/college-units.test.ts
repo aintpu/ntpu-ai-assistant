@@ -145,6 +145,21 @@ describe("College of Social Sciences departments added 2026-11-14", () => {
     expect(JSON.parse(thesis.payload_json).bodyText).toContain("碩士論文一（2026-09-09）");
   });
 
+  it("law department reads its Nuxt payload: news, members with skills, chair, link cards and related news", async () => {
+    await runIngestion(deps, { sourceIds: ["lawdept-announcements", "lawdept-site-pages"], trigger: "test" });
+    const got = rows("lawdept");
+    const news = got.filter((r) => r.entity_type === "announcement");
+    expect(news).toHaveLength(1);
+    expect(news[0]!.source_url).toBe("https://www.law.ntpu.edu.tw/news/LawNews0001");
+    const body = (u: string) => JSON.parse(got.find((r) => r.source_url === u)!.payload_json).bodyText as string;
+    expect(body("https://www.law.ntpu.edu.tw/teacher?cate=3")).toContain("王法律 Wang；教授；學歷：德國法學博士；專長：憲法、行政法");
+    expect(got.find((r) => r.source_url === "https://www.law.ntpu.edu.tw/teacher/16")!.title).toBe("系主任：黃系主任");
+    const center = body("https://www.law.ntpu.edu.tw/data/10");
+    expect(center).toContain("馮聖晏：助理教授");
+    expect(center).toContain("中心公告");
+    expect(body("https://www.law.ntpu.edu.tw/history")).toContain("民國41年：成立司法行政科。");
+  });
+
   it("the aging-and-community center PDF becomes a College of Social Sciences page", async () => {
     await runIngestion(deps, { sourceIds: ["social-sciences-center-docs"], trigger: "test" });
     const [page] = rows("social-sciences");

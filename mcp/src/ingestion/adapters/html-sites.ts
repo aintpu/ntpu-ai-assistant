@@ -630,6 +630,150 @@ export function parseSociologyPage(html: string, cate: string | undefined): { ti
   return { title: clean(required(name ? `${typeName && typeName !== name ? `${typeName}：` : ""}${name}` : null, "category name")), bodyHtml: blocks.join("\n") + entries.join("\n") };
 }
 
+// ── 法律學系 www.law.ntpu.edu.tw（Nuxt，與社會學系同一家廠商、資料欄位名稱不同；2026-12-05 加入）──────────
+// 公告列表同樣只能取各分類第一頁（最新 10 則；翻頁經由需登入的 API）。公告沒有數字編號，以網址代碼當編號。
+
+const LAW_ORIGIN = "https://www.law.ntpu.edu.tw";
+const LAW_LIST_CATES = [1, 2]; // 最新消息、焦點
+
+/** 法律系內容區塊：一般區塊是 HTML；type 3 是連結卡片清單（例如中心成員連到教師頁）。 */
+function lawBlocks(blocks: unknown, files?: unknown): string {
+  const parts = asArr(blocks).map((b) => {
+    const head = txt(b.title) ? `<h3>${escapeHtml(txt(b.title))}</h3>` : "";
+    if (Array.isArray(b.content)) {
+      const cards = asArr(b.content).map((c) => {
+        const label = [txt(c.title), clean(htmlToText(txt(c.content)))].filter(Boolean).join("：");
+        const url = txt(c.url);
+        return label ? `<li>${url ? `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>` : escapeHtml(label)}</li>` : "";
+      });
+      return `${head}<ul>${cards.join("")}</ul>`;
+    }
+    return `${head}${txt(b.content)}`;
+  });
+  return parts.join("\n") + nuxtBlocks([], files);
+}
+
+const lawNewsPath = (id: string, item?: ListItem): string => {
+  if (!item?.path || !SOC_NEWS_PATH.test(item.path)) throw new IngestionError("INTERNAL_ERROR", `law news path unknown: ${id}`);
+  return item.path;
+};
+
+export const lawSite: HtmlSite = {
+  origin: LAW_ORIGIN,
+  listPath: "/news",
+  detailPath: "/news/",
+  listCount: LAW_LIST_CATES.length,
+
+  listRequest(_page, list = 0) {
+    const cate = String(LAW_LIST_CATES[list] ?? LAW_LIST_CATES[0]);
+    return { target: `/news?cate=${cate}`, path: "/news", method: "GET", query: { cate } };
+  },
+
+  detailRequest(id, item) {
+    const path = lawNewsPath(id, item);
+    return { target: path, path, method: "GET" };
+  },
+
+  detailUrl(id, item) {
+    return `${LAW_ORIGIN}${lawNewsPath(id, item)}`;
+  },
+
+  parseList(html) {
+    const list = asObj(nuxtData(html)["newsFullListzh-TW"]);
+    const items: ListItem[] = [];
+    let external = 0;
+    for (const n of asArr(required(Array.isArray(list.data) ? list.data : null, "newsFullListzh-TW"))) {
+      const tag = txt(n.urltag);
+      // 有外部網址（短網址、PDF）的公告點了直接跳出去，沒有內文頁
+      if (!/^[A-Za-z0-9]{6,20}$/.test(tag) || txt(n.url)) {
+        external++;
+        continue;
+      }
+      const head = [txt(n.sub_title), txt(n.title)].filter(Boolean).join("｜");
+      items.push({ id: `law${tag}`, title: clean(head), date: taiwanDate(txt(n.post_date)), path: `/news/${tag}` });
+    }
+    return { items, external, totalPages: 1 };
+  },
+
+  parseDetail(html) {
+    const d = asObj(asObj(nuxtData(html)["newsContentListzh-TW"]).data);
+    const title = clean(required(txt(d.title), "news title"));
+    const sub = txt(d.sub_title);
+    const bodyHtml = (sub ? `<p>${escapeHtml(sub)}</p>` : "") + lawBlocks(d.content, d.files);
+    const files = dom(bodyHtml).querySelectorAll("a[href]").filter((a) => FILE_EXT.test(a.getAttribute("href") ?? "") || (a.getAttribute("href") ?? "").includes("/storage/"));
+    return { title, date: taiwanDate(txt(d.post_date)), bodyHtml, attachments: collectFiles(files, `${LAW_ORIGIN}/`, (a) => a.text) };
+  },
+};
+
+const lawSkills = (v: unknown): string => (Array.isArray(v) ? v.map(txt) : Object.values(asObj(v)).map(txt)).filter(Boolean).join("、");
+
+function lawPerson(m: Obj, detail = false): string {
+  const fields = [
+    [txt(m.name), txt(m.name_en)].filter(Boolean).join(" "),
+    txt(m.title),
+    txt(m.school) && `學歷：${txt(m.school)}`,
+    lawSkills(m.skillName) && `專長：${lawSkills(m.skillName)}`,
+    txt(m.office) && `研究室：${txt(m.office)}`,
+    txt(m.phone) && `電話：${txt(m.phone)}`,
+    txt(m.email) && `Email：${txt(m.email)}`,
+  ].filter(Boolean);
+  const head = `<p>${fields.map(escapeHtml).join("；")}</p>`;
+  return detail ? head + lawBlocks(m.content) + txt(m.publish) : head;
+}
+
+/**
+ * 法律學系內容頁：/data/<類型>[?cate=]（各分類內容、分類下的文章、該類型的公告清單）、/teacher?cate=（成員清單）、
+ * /teacher/<編號>（單一教師，選單的「系主任」）、/page/<代碼>（自訂頁）、/history（大事紀）。
+ */
+export function parseLawPage(html: string, path: string, cate: string | undefined): { title: string; bodyHtml: string } {
+  const data = nuxtData(html);
+  const custom = Object.keys(data).find((k) => k.startsWith("customData"));
+  if (custom) {
+    const d = asObj(asObj(data[custom]).data);
+    return { title: clean(required(txt(d.name), "page name")), bodyHtml: lawBlocks(d.content, d.files) };
+  }
+  if (path === "/history") {
+    const rows = asArr(required(asObj(data["historyListzh-TW"]).data as unknown[] | undefined ?? null, "historyList"))
+      .filter((r) => txt(r.description))
+      .map((r) => `<p>${escapeHtml(txt(r.name))}：${escapeHtml(txt(r.description))}</p>`);
+    return { title: "大事紀", bodyHtml: required(rows.join("") || null, "history rows") };
+  }
+  if (path.startsWith("/teacher/")) {
+    const m = asObj(required(asObj(data["teacherDatazh-TW"]).data as Obj | undefined ?? null, "teacherData"));
+    // 選單只連到系主任的個人頁
+    return { title: clean(`系主任：${required(txt(m.name), "teacher name")}`), bodyHtml: lawPerson(m, true) };
+  }
+  if (path === "/teacher") {
+    const people = asArr(required(asObj(data["teacherListzh-TW"]).data as unknown[] | undefined ?? null, "teacherList"));
+    const name = txt(people[0]?.categoryName) || "系所成員";
+    return { title: name, bodyHtml: required(people.map((m) => lawPerson(m)).join("") || null, "members") };
+  }
+  const cats = asArr(asObj(data["dataCategoryzh-TW"]).data);
+  const type = asObj(asObj(data["dataTypezh-TW"]).data);
+  const typeName = txt(type.name);
+  const chosen = cate ? cats.filter((c) => String(c.id) === cate) : cats;
+  const blocks = (chosen.length ? chosen : cats).map((c) => {
+    const pages = asArr(c.pages).map((p) => {
+      const head = [txt(p.sub_title), txt(p.title)].filter(Boolean).join("｜");
+      const link = txt(p.url);
+      return `<h3>${escapeHtml(head)}</h3>${link ? `<p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>` : ""}${lawBlocks(p.content, p.files)}`;
+    });
+    return `<h2>${escapeHtml(txt(c.name))}</h2>${lawBlocks(c.content, c.files)}${pages.join("\n")}`;
+  });
+  const news = asArr(asObj(data["newsFullListzh-TW"]).data).map((n) => {
+    const head = [txt(n.sub_title), txt(n.title)].filter(Boolean).join("｜");
+    const href = txt(n.url) || (txt(n.urltag) ? `${LAW_ORIGIN}/news/${txt(n.urltag)}` : "");
+    const date = taiwanDate(txt(n.post_date));
+    return `<li>${href ? `<a href="${escapeHtml(href)}">${escapeHtml(head)}</a>` : escapeHtml(head)}${date ? `（${date}）` : ""}</li>`;
+  });
+  const name = cate ? txt(chosen[0]?.name) : "";
+  const title = name && name !== typeName ? `${typeName ? `${typeName}：` : ""}${name}` : typeName;
+  return {
+    title: clean(required(title || null, "category name")),
+    bodyHtml: blocks.join("\n") + (news.length ? `<h2>相關公告</h2><ul>${news.join("")}</ul>` : ""),
+  };
+}
+
 // ── 財務金融英語碩士學位學程 GMBA www.gmba.ntpu.edu.tw（JSP，與語言中心同一家廠商、版型不同；2026-11-03 加入）──
 // 列表 news.jsp?npage=（每頁 12 則）只顯示月、日；內文頁 news_in.jsp?np_id=NP + 建立時間（毫秒），日期取自編號。
 
@@ -1126,6 +1270,7 @@ export const HTML_SITES = {
   "fintech-php": collegeSite(COLLEGE_SITES.fintech),
   "gmba-jsp": gmbaSite,
   "soc-nuxt": sociologySite,
+  "law-nuxt": lawSite,
   "sw-module": moduleCmsSite({ origin: "https://www.sw.ntpu.edu.tw", newsLists: [5, 6, 7, 5430], idPrefix: "sw" }),
   "crm-module": moduleCmsSite({ origin: "https://crm.ntpu.edu.tw", newsLists: [95, 78, 79], idPrefix: "crm" }),
   "econ-rpage": rpageSite({ origin: "https://econ.ntpu.edu.tw", siteNo: "1001", listCategory: 32, idPrefix: "econ" }),

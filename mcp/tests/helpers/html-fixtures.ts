@@ -273,6 +273,38 @@ export class FakeSites {
         }),
       );
     }
+    if (url.hostname === "www.law.ntpu.edu.tw") {
+      // 法律系 Nuxt：兩個分類各一則公告（焦點那則是外部連結）；內容頁依路徑回不同資料
+      const cate = url.searchParams.get("cate");
+      if (url.pathname === "/news") {
+        const item = cate === "2"
+          ? { urltag: "LawExt00001", title: "外部連結", post_date: "2026-11-01", url: "https://reurl.cc/x" }
+          : { urltag: "LawNews0001", sub_title: "講座", title: "法律系講座", post_date: "2026-11-27", url: null };
+        return html(nuxtPage({ "newsFullListzh-TW": { data: [item], total: 1 } }));
+      }
+      if (url.pathname === "/news/LawNews0001") {
+        return html(nuxtPage({ "newsContentListzh-TW": { data: { title: "法律系講座", sub_title: "講座", post_date: "2026-11-27", content: [{ title: null, content: "<p>地點：法學大樓413會議室</p>" }], files: [] } } }));
+      }
+      if (url.pathname === "/teacher") {
+        return html(nuxtPage({ "teacherListzh-TW": { data: [{ name: "王法律", name_en: "Wang", title: "教授", categoryName: "專任教師", school: "德國法學博士", skillName: { "1": "憲法", "2": "行政法" }, email: "w@mail.ntpu.edu.tw" }] } }));
+      }
+      if (url.pathname.startsWith("/teacher/")) {
+        return html(nuxtPage({ "teacherDatazh-TW": { data: { name: "黃系主任", title: "副教授", categoryName: "專任教師", content: [{ title: "服務經歷", content: `<p>${"訴願委員會委員。".repeat(10)}</p>` }], publish: "<p>期刊論文</p>" } } }));
+      }
+      if (url.pathname === "/history") {
+        return html(nuxtPage({ "historyListzh-TW": { data: [{ name: "民國41年", description: "成立司法行政科。" }, { name: "民國44年", description: "升格為台灣省立法商學院法律學系，同時改為四年大學制。" }, { name: "民國60年", description: "改制為國立中興大學法律學系（下設法學組、司法組）。" }, { name: "大事紀", description: "" }] } }));
+      }
+      if (url.pathname.startsWith("/page/")) {
+        return html(nuxtPage({ customDataX: { data: { name: "聯絡資訊", content: [{ title: null, content: `<p>${"法律學系辦公室。".repeat(10)}</p>` }] } } }));
+      }
+      return html(
+        nuxtPage({
+          "dataTypezh-TW": { data: { name: "基礎法學中心" } },
+          "dataCategoryzh-TW": { data: [{ id: Number(cate ?? 72), name: "中心成員", files: [], content: [{ title: null, content: `<p>${"基礎法學中心介紹。".repeat(10)}</p>` }], pages: [{ title: "中心主任", content: [{ type: "3", title: null, content: [{ url: "/teacher/40", title: "馮聖晏", content: "助理教授" }] }], files: [] }] }] },
+          "newsFullListzh-TW": { data: [{ title: "中心公告", post_date: "2026-09-03", urltag: "GRh5hDk2hmRN", url: null }], total: 1 },
+        }),
+      );
+    }
     if (url.hostname === "www.sw.ntpu.edu.tw" || url.hostname === "crm.ntpu.edu.tw") {
       // 社工系（div#in_content、li 列表）與犯罪所（div.pageright、dl 列表）；第一個分類兩頁
       const sw = url.hostname.startsWith("www.sw");

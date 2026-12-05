@@ -62,6 +62,8 @@ class QueryDomain(str, Enum):
     SOC = "SOC"  # 社會學系（只有 MCP 資料）
     SW = "SW"  # 社會工作學系（只有 MCP 資料）
     CRM = "CRM"  # 犯罪學研究所（只有 MCP 資料）
+    COLAW = "COLAW"  # 法律學院（只有 MCP 資料）
+    LAW = "LAW"  # 法律學系（只有 MCP 資料）
     OTHER = "OTHER"
 
 

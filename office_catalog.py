@@ -69,6 +69,14 @@ MCP_ONLY_OFFICES = {
     "crm": ("犯罪學研究所", "Graduate Institute of Criminology",
             ("犯罪學研究所", "犯罪所", "犯研所", "犯罪學", "犯罪所所長", "犯罪所老師", "犯罪所師資", "犯罪所招生", "犯罪所公告",
              "臺灣犯罪學", "台灣犯罪學")),
+    # 2026-12-05 加入（使用者指定）：法律學院（new.ntpu.edu.tw/law，含比較法資料中心、能源環境與人類社會研究中心、學生社團）
+    "colaw": ("法律學院", "College of Law",
+              ("法律學院", "法學院", "北大法學院", "法律學院院長", "法學院院長", "法律學院辦公室", "比較法資料中心",
+               "能源、環境與人類社會研究中心", "能源環境與人類社會研究中心", "法學院學生社團", "法律學院學生社團")),
+    "law": ("法律學系", "Department of Law",
+            ("法律學系", "法律系", "北大法律", "法律系主任", "法律系老師", "法律系教授", "法律系師資", "法律系招生", "法律系公告",
+             "法律系課程", "法律系助教", "公法中心", "民事法研究中心", "刑事法中心", "財經法研究中心", "勞動法研究中心", "國際法中心",
+             "基礎法學中心", "法學大樓")),
     "ccs": ("企業永續發展研究中心", "Center for Corporate Sustainability",
             ("企業永續發展研究中心", "企業永續發展中心", "企業永續中心", "seed評鑑", "seed 評鑑", "臺灣永續投資調查", "台灣永續投資調查")),
 }
@@ -77,7 +85,8 @@ MCP_ONLY_OFFICE_NAMES = {code: spec[0] for code, spec in MCP_ONLY_OFFICES.items(
 # 單位的上級（學系、研究所 → 學院）：寫進範圍判斷的提示詞，也供介紹頁依層級排列。新增系所時在這裡登記所屬學院。
 OFFICE_PARENTS = {"mis": "cob", "dba": "cob", "coop": "cob", "acc": "cob", "stat": "cob", "lsm": "cob", "giib": "cob", "dma": "cob",
                   "iemba": "cob", "gmba": "cob", "fintech": "cob", "ebrc": "cob", "ccs": "cob",
-                  "econ": "coss", "soc": "coss", "sw": "coss", "crm": "coss"}
+                  "econ": "coss", "soc": "coss", "sw": "coss", "crm": "coss",
+                  "law": "colaw"}
 
 # Offices whose retrieval also covers other offices' FAQ.  A question about
 # the vice presidents without naming one routes to 校長室, so 校長室 searches
