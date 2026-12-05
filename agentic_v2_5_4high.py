@@ -4615,6 +4615,10 @@ def ground_scope_in_data(scope, raw_query: str):
         return scope
     if detect_service_entity_conflict(raw_query) or detect_explicit_unsupported_intent(raw_query):
         return scope
+    # 問題寫明本系統收錄的單位（「勞動法研究中心有哪些老師」）：模型不認得這個中心名稱而判範圍外（2026-12-06）
+    named = _named_office(raw_query)
+    if named:
+        return ScopeDecision("IN_SCOPE", named, 0.8, f"問題寫明{DEPT_NAMES[named]}所屬單位。")
     found = known_topic_office(raw_query)
     if not found:
         return scope

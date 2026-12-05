@@ -442,6 +442,13 @@ class GroundedScopeTests(unittest.TestCase):
         scope = core.ground_scope_in_data(self._out(), "北聯大計畫可以補助多少錢")
         self.assertEqual((scope.status, scope.office_hint), ("IN_SCOPE", "ord"))
 
+    def test_named_supported_unit_overrides_model_out_of_scope(self):
+        # 模型不認得系所下的中心名稱（2026-12-06「勞動法研究中心有哪些老師」被判範圍外）
+        scope = core.ground_scope_in_data(self._out(), "勞動法研究中心有哪些老師？")
+        self.assertEqual((scope.status, scope.office_hint), ("IN_SCOPE", "law"))
+        for q in ("台大法律系有哪些老師", "政大法學院院長是誰"):
+            self.assertEqual(core.ground_scope_in_data(self._out(), q).status, "OUT_OF_SCOPE", q)
+
     def test_rule_based_blocks_are_never_overridden(self):
         # 外校與已知無關意圖：即使標題剛好有相同字詞也不放行
         for q in ("淡江大學的信義會館", "政大的北聯大計畫"):
