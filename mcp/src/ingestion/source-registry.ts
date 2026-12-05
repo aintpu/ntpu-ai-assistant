@@ -223,6 +223,22 @@ const CRM_PAGES = moduleCmsPages(
   [1, 71, 72].map((id) => ({ option: "module", lang: "cht", task: "pageinfo", id: String(id) })),
 );
 
+// ── 法律學院（使用者 2026-12-05 指定）──────────────────────────────────────────────
+
+/** 法律學系（www.law.ntpu.edu.tw，Nuxt）：主選單的內容頁。「目標特色」頁沒有內容，不收。 */
+const LAW_PAGES: { path: string; query?: Record<string, string> }[] = [
+  ...[3, 4, 5, 6, 7, 96].map((cate) => ({ path: "/data/1", query: { cate: String(cate) } })),
+  ...[2, 8, 9, 10].map((cate) => ({ path: "/data/2", query: { cate: String(cate) } })),
+  ...[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 26].map((n) => ({ path: `/data/${n}` })),
+  { path: "/data/23", query: { cate: "39" } },
+  ...[3, 4, 5, 6].map((cate) => ({ path: "/teacher", query: { cate: String(cate) } })),
+  { path: "/teacher/16" },
+  { path: "/page/2agRGcje0MbD" },
+  { path: "/page/JMhSQ99SUN7i" },
+  { path: "/history" },
+];
+const LAW_PATHS = [...new Set(LAW_PAGES.map((p) => p.path))];
+
 /** 社科院高齡與社區研究中心簡介（學校「研究中心介紹」頁連到的 PDF；使用者 2026-11-14 指定）。 */
 const COSS_PDFS = [{ path: "/uploads/_531a116c2f.pdf", title: "社會科學學院高齡與社區研究中心簡介" }];
 
@@ -499,6 +515,8 @@ export const UNIT_NAMES: Record<string, string> = {
   sw: "社會工作學系",
   crm: "犯罪學研究所",
   "social-sciences": "社會科學學院",
+  law: "法律學院",
+  lawdept: "法律學系",
 };
 
 /**
@@ -524,6 +542,8 @@ const STRAPI_ANNOUNCEMENT_UNITS: { unit: string; siteKey: string; newsUrlBase?: 
   { unit: "op", siteKey: "op_ntpu" },
   // 2026-11-13 加入（使用者指定）：社會科學學院。site key 用底線、網址路徑用連字號
   { unit: "social-sciences", siteKey: "social_sciences_ntpu" },
+  // 2026-12-05 加入（使用者指定）：法律學院
+  { unit: "law", siteKey: "law_ntpu" },
 ];
 
 /**
@@ -563,6 +583,8 @@ const SITE_PAGE_PREFIXES: { id: string; unit: string; prefix: string }[] = [
   { id: "library", unit: "library", prefix: "/library/" },
   // 含臺灣發展研究中心（/social-sciences/taiwan-development/）與國際博士學程 ISEPS（/social-sciences/iseps/）
   { id: "social-sciences", unit: "social-sciences", prefix: "/social-sciences/" },
+  // 含講座教授、名譽教授、財經法研究中心（/law/cplaw）等子頁
+  { id: "law", unit: "law", prefix: "/law/" },
 ];
 
 /** 公告附件檔案（cms-carrier.ntpu.edu.tw/uploads/）：每個請求間隔 0.5 秒，單檔上限 15 MB。 */
@@ -601,6 +623,7 @@ const DOCUMENT_SITES: { unit: string; site: string; siteKey?: string }[] = [
   // 學校官網上的商學院、圖書館、永續辦公室檔案庫（各自網站之外另放的檔案）
   { unit: "business", site: "business" }, { unit: "library", site: "library" }, { unit: "sustainable", site: "sustainable" },
   { unit: "social-sciences", site: "social-sciences", siteKey: "social_sciences_ntpu" },
+  { unit: "law", site: "law" },
 ];
 
 const strapiOrigin = {
@@ -1104,6 +1127,45 @@ const WEB_SOURCES: SourceDefinition[] = [
     entityType: "page",
     enabled: true,
     // 碩士論文清單頁把全部論文（數百篇）放在頁面資料裡，約 3～5 MB
+    fetch: { ...HTML_FETCH, methods: ["GET"], maxResponseBytes: 8 * 1024 * 1024 },
+    freshness: DAILY,
+  },
+  {
+    // 法律學系（Nuxt，同社會系廠商）：最新消息、焦點兩個分類的第一頁（翻頁要經過需登入的 API，不使用）
+    id: "lawdept-announcements",
+    sourceUnit: "lawdept",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://www.law.ntpu.edu.tw/news",
+    newsUrlBase: "https://www.law.ntpu.edu.tw/news",
+    origin: "https://www.law.ntpu.edu.tw",
+    allowedPathPrefixes: ["/news"],
+    entrypoints: ["/news"],
+    queryRules: { "/news": { cate: /^[12]$/ } },
+    pathRules: [SOC_NEWS_PATH],
+    parser: "html-news",
+    adapter: { kind: "html-news", site: "law-nuxt", maxDetailsPerRun: 30, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+    entityType: "announcement",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    id: "lawdept-site-pages",
+    sourceUnit: "lawdept",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://www.law.ntpu.edu.tw/",
+    newsUrlBase: "https://www.law.ntpu.edu.tw",
+    origin: "https://www.law.ntpu.edu.tw",
+    allowedPathPrefixes: LAW_PATHS,
+    entrypoints: LAW_PATHS,
+    queryRules: { "/data/1": { cate: /^\d{1,4}$/ }, "/data/2": { cate: /^\d{1,4}$/ }, "/data/23": { cate: /^\d{1,4}$/ }, "/teacher": { cate: /^\d{1,4}$/ } },
+    parser: "html-pages",
+    adapter: { kind: "html-pages", site: "law", pages: LAW_PAGES },
+    entityType: "page",
+    enabled: true,
+    // 課程頁把各學年課程與附件放在頁面資料裡，約 0.5 MB；教師清單含研究計畫
     fetch: { ...HTML_FETCH, methods: ["GET"], maxResponseBytes: 8 * 1024 * 1024 },
     freshness: DAILY,
   },

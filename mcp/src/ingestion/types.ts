@@ -85,6 +85,7 @@ export interface HtmlNewsConfig {
     | "gmba-jsp"
     | "econ-rpage"
     | "soc-nuxt"
+    | "law-nuxt"
     | "sw-module"
     | "crm-module"
     | "mis-wp";
@@ -149,7 +150,7 @@ export type HtmlPagesConfig =
        * 一頁一筆的網站：語言中心、GMBA（JSP）、電子商務研究中心（Google 協作平台）、企業永續發展研究中心
        * （靜態 HTML；/backend/data.json 產生組織成員頁）。
        */
-      site: "lc" | "gmba" | "ebrc" | "ccs" | "sociology";
+      site: "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law";
       /**
        * 頁面（路徑＋查詢參數，例如 /web/qa/qa.jsp?dm_id=…）；路徑必須在 entrypoints，參數依 queryRules。
        * title：頁面本身的標題不足以辨識時（協作平台首頁的標題只有「臺北大學」）改用這個。
