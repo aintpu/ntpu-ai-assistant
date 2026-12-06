@@ -303,10 +303,15 @@ export class CanonicalStore {
 
   /**
    * 來源列表上看到、這次沒重抓內文的資料：記為這次有看到（不算消失），但不更新 verified_at，
-   * 因為內容這次沒有重新驗證。隔離區裡的同一筆也記為有看到，避免被清掉。
+   * 因為內容這次沒有重新驗證。
+   *
+   * 「這次有看到」記在執行端的記憶體（見 run-ingestion 的 seen），這裡只寫真的需要改的列：
+   * 之前被算過消失（missing_runs > 0）或已標 inactive 的資料。原本每輪都把整批沒變的資料
+   * UPDATE 一次，D1 每列都算一次寫入，佔了九成以上的寫入量（2026-12-06 老師查 D1 insights）。
+   * 隔離區的同一筆也不再逐輪寫 last_run_id，清理時改用同一份 seen 判斷。
    */
   async markSeen(
-    sourceId: string,
+    _sourceId: string,
     entityType: string,
     ids: { stableKey: string; sourceKey: string }[],
     runId: string,
@@ -319,15 +324,10 @@ export class CanonicalStore {
           .prepare(
             `UPDATE entities SET last_seen_run_id = ?1, missing_runs = 0,
                status = CASE WHEN status = 'withheld' THEN status ELSE 'active' END
-             WHERE entity_type = ?2 AND stable_key IN (${entityPlaceholders})`,
+             WHERE entity_type = ?2 AND stable_key IN (${entityPlaceholders})
+               AND (missing_runs != 0 OR status = 'inactive')`,
           )
           .bind(runId, entityType, ...part.map((i) => i.stableKey)),
-        this.db
-          .prepare(
-            `UPDATE quarantined_records SET last_run_id = ?1
-             WHERE source_id = ?2 AND stable_key IN (${entityPlaceholders})`,
-          )
-          .bind(runId, sourceId, ...part.map((i) => i.sourceKey)),
       );
     }
     if (statements.length > 0) await this.db.batch(statements);
@@ -375,16 +375,30 @@ export class CanonicalStore {
    * 這次完整抓取沒看到的資料：累計 missing_runs，連續 threshold 次才標記 inactive。
    * 不刪除任何資料（規格 06 §37）。
    */
-  async markUnseen(sourceId: string, runId: string, threshold: number): Promise<number> {
-    const result = await this.db
+  async markUnseen(sourceId: string, runId: string, threshold: number, seen: ReadonlySet<string>): Promise<number> {
+    // 先讀出這輪沒寫過的列，扣掉記憶體裡這輪看到的，只更新真的沒看到的（通常是少數）
+    const { results } = await this.db
       .prepare(
-        `UPDATE entities SET missing_runs = missing_runs + 1,
-           status = CASE WHEN missing_runs + 1 >= ?3 THEN 'inactive' ELSE status END
+        `SELECT id, stable_key FROM entities
          WHERE source_id = ?1 AND (last_seen_run_id IS NULL OR last_seen_run_id != ?2)`,
       )
-      .bind(sourceId, runId, threshold)
-      .run();
-    return result.meta.changes ?? 0;
+      .bind(sourceId, runId)
+      .all<{ id: string; stable_key: string }>();
+    const unseen = results.filter((r) => !seen.has(r.stable_key)).map((r) => r.id);
+    let changed = 0;
+    for (const ids of chunk(unseen, MAX_IN_PARAMS)) {
+      const placeholders = ids.map((_, i) => `?${i + 2}`).join(", ");
+      const result = await this.db
+        .prepare(
+          `UPDATE entities SET missing_runs = missing_runs + 1,
+             status = CASE WHEN missing_runs + 1 >= ?1 THEN 'inactive' ELSE status END
+           WHERE id IN (${placeholders})`,
+        )
+        .bind(threshold, ...ids)
+        .run();
+      changed += result.meta.changes ?? 0;
+    }
+    return changed;
   }
 
   /**
@@ -448,11 +462,20 @@ export class CanonicalStore {
   }
 
   /** 完整執行後，這次沒再出現的隔離紀錄代表來源已移除該筆資料，從隔離區清掉。 */
-  async pruneQuarantine(sourceId: string, runId: string): Promise<void> {
-    await this.db
-      .prepare(`DELETE FROM quarantined_records WHERE source_id = ?1 AND last_run_id != ?2`)
+  /** 隔離區裡這輪沒再看到、也沒再被擋下的資料：移除（seen 是這輪列表上看到的來源編號）。 */
+  async pruneQuarantine(sourceId: string, runId: string, seen: ReadonlySet<string>): Promise<void> {
+    const { results } = await this.db
+      .prepare(`SELECT stable_key FROM quarantined_records WHERE source_id = ?1 AND last_run_id != ?2`)
       .bind(sourceId, runId)
-      .run();
+      .all<{ stable_key: string }>();
+    const gone = results.map((r) => r.stable_key).filter((k) => !seen.has(k));
+    for (const keys of chunk(gone, MAX_IN_PARAMS)) {
+      const placeholders = keys.map((_, i) => `?${i + 2}`).join(", ");
+      await this.db
+        .prepare(`DELETE FROM quarantined_records WHERE source_id = ?1 AND stable_key IN (${placeholders})`)
+        .bind(sourceId, ...keys)
+        .run();
+    }
   }
 
   async createRun(runId: string, environment: string, trigger: string, now: string): Promise<void> {

@@ -124,6 +124,16 @@ async function ingestSource(
     },
   };
 
+  // 這輪看到的資料（正式資料的 stable_key、隔離區的來源編號）：判斷消失與清理隔離區用，不逐筆寫回資料庫
+  const seenEntities = new Set<string>();
+  const seenQuarantine = new Set<string>();
+  const seeIds = (ids: { stableKey: string; sourceKey: string }[]) => {
+    for (const i of ids) {
+      seenEntities.add(i.stableKey);
+      seenQuarantine.add(i.sourceKey);
+    }
+  };
+
   const adapter = adapterFor(source);
   let listComplete = false;
   let queue: Step[];
@@ -134,12 +144,9 @@ async function ingestSource(
     result.deferred += plan.deferred;
     listComplete = plan.deferred === 0;
     if (plan.seen.length) {
-      await store.markSeen(
-        source.id,
-        source.entityType,
-        plan.seen.map((r) => ({ stableKey: recordKey(source, r.id, r.unit), sourceKey: `${r.unit}:${r.id}` })),
-        runId,
-      );
+      const ids = plan.seen.map((r) => ({ stableKey: recordKey(source, r.id, r.unit), sourceKey: `${r.unit}:${r.id}` }));
+      seeIds(ids);
+      await store.markSeen(source.id, source.entityType, ids, runId);
     }
   } else {
     queue = adapter.start(source, clock.nowIso());
@@ -223,12 +230,9 @@ async function ingestSource(
 
       // 列表上看到、這次沒重抓內文的資料：仍在官網上，不算消失。
       if (outcome.seenIds?.length) {
-        await store.markSeen(
-          source.id,
-          source.entityType,
-          outcome.seenIds.map((id) => ({ stableKey: recordKey(source, id), sourceKey: id })),
-          runId,
-        );
+        const ids = outcome.seenIds.map((id) => ({ stableKey: recordKey(source, id), sourceKey: id }));
+        seeIds(ids);
+        await store.markSeen(source.id, source.entityType, ids, runId);
       }
 
       // 4. 算 hash、比對、有變動才寫新版本；整頁一個交易。
@@ -306,8 +310,8 @@ async function ingestSource(
   // 列表完整走完、且列表頁都成功，才判斷哪些資料從官網消失（規格 06 §37）。
   // 完整成功＝列表走完、每個請求都成功、沒有留到下一次的內文；只有完整成功才更新 last_success_at。
   if (listComplete && !fatalFailure) {
-    await store.markUnseen(source.id, runId, MISSING_RUNS_THRESHOLD);
-    await store.pruneQuarantine(source.id, runId);
+    await store.markUnseen(source.id, runId, MISSING_RUNS_THRESHOLD, seenEntities);
+    await store.pruneQuarantine(source.id, runId, seenQuarantine);
   }
   const okSteps = result.fetched - failedSteps;
   if (listComplete && failedSteps === 0 && result.failed === 0 && result.deferred === 0) {
