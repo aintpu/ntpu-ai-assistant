@@ -57,8 +57,66 @@ export function entityId(entityType: string, stableKey: string): string {
  * 內容有變動時，「舊版本存進 record_versions」與「更新目前版本」在同一個 D1 batch
  * 裡完成；D1 batch 是交易，任何一步失敗就整批回復。
  */
+/** D1 回報的讀寫列數（每個查詢結果的 meta.rows_read／rows_written 加總；first() 沒有 meta，不計）。 */
+export interface D1Usage {
+  rowsRead: number;
+  rowsWritten: number;
+}
+
+type Meta = { rows_read?: number; rows_written?: number } | undefined;
+
+/** 包住 D1：每個 run／all／batch 的結果都把讀寫列數加到 usage，其餘行為不變。 */
+function meteredD1(db: D1Database, usage: D1Usage): D1Database {
+  const add = (meta: Meta) => {
+    usage.rowsRead += Number(meta?.rows_read ?? 0);
+    usage.rowsWritten += Number(meta?.rows_written ?? 0);
+  };
+  const originals = new WeakMap<object, D1PreparedStatement>();
+  const wrap = (stmt: D1PreparedStatement): D1PreparedStatement => {
+    const proxy = new Proxy(stmt, {
+      get(target, prop) {
+        if (prop === "bind") return (...args: unknown[]) => wrap(target.bind(...args));
+        if (prop === "run" || prop === "all") {
+          return async (...args: unknown[]) => {
+            const result = await (target[prop] as (...a: unknown[]) => Promise<{ meta?: Meta }>)(...args);
+            add(result?.meta);
+            return result;
+          };
+        }
+        const value = Reflect.get(target, prop, target) as unknown;
+        return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    originals.set(proxy, stmt);
+    return proxy;
+  };
+  return new Proxy(db, {
+    get(target, prop) {
+      if (prop === "prepare") return (sql: string) => wrap(target.prepare(sql));
+      if (prop === "batch") {
+        return async (stmts: D1PreparedStatement[]) => {
+          const results = await target.batch(stmts.map((s) => originals.get(s) ?? s));
+          for (const r of results) add(r.meta as Meta);
+          return results;
+        };
+      }
+      const value = Reflect.get(target, prop, target) as unknown;
+      return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+    },
+  });
+}
+
+/** 沒變的資料多久才重寫一次 verified_at：同一天內重試或重複執行不再逐列寫入。 */
+export const REVERIFY_WRITE_INTERVAL_SECONDS = 12 * 3600;
+
 export class CanonicalStore {
-  constructor(private readonly db: D1Database) {}
+  /** 這個 store 送出的查詢累計讀寫列數（可觀測性指標）。 */
+  readonly usage: D1Usage = { rowsRead: 0, rowsWritten: 0 };
+  private readonly db: D1Database;
+
+  constructor(db: D1Database) {
+    this.db = meteredD1(db, this.usage);
+  }
 
   async ensureSource(source: SourceDefinition, now: string): Promise<void> {
     await this.db
@@ -78,7 +136,11 @@ export class CanonicalStore {
    *   1 次讀取目前 hash（分段 IN 查詢）＋ 1 個 D1 batch 寫入。
    * D1 batch 是交易：整頁的「舊版存入 record_versions」與「更新目前版本」一起成功或一起回復。
    */
-  async publishPage(inputs: CanonicalInput[], runId: string, now: string): Promise<PublishCounts> {
+  /**
+   * reverifyBefore：強制重新驗證時，在這個時間之前驗證過的資料即使內容沒變也要寫 verified_at，
+   * 否則同一批會一直被挑去重新驗證。
+   */
+  async publishPage(inputs: CanonicalInput[], runId: string, now: string, reverifyBefore?: string): Promise<PublishCounts> {
     const counts: PublishCounts = { created: 0, updated: 0, unchanged: 0 };
     if (inputs.length === 0) return counts;
     const entityType = inputs[0]!.entityType;
@@ -114,15 +176,20 @@ export class CanonicalStore {
       }
     }
 
+    // 內容沒變：只有 verified_at 已超過 REVERIFY_WRITE_INTERVAL_SECONDS、之前被算過消失、或狀態不是 active
+    // 時才寫（重新出現的資料即使內容沒變也要恢復 active）。其餘不寫，「這輪看到」由執行端記在記憶體。
+    const interval = new Date(Date.parse(now) - REVERIFY_WRITE_INTERVAL_SECONDS * 1000).toISOString();
+    const cutoff = reverifyBefore && reverifyBefore > interval ? reverifyBefore : interval;
     for (const ids of chunk(unchangedIds, MAX_IN_PARAMS)) {
-      const placeholders = ids.map((_, i) => `?${i + 3}`).join(", ");
+      const placeholders = ids.map((_, i) => `?${i + 4}`).join(", ");
       statements.push(
         this.db
           .prepare(
             `UPDATE entities SET verified_at = ?1, last_seen_run_id = ?2, missing_runs = 0, status = 'active'
-             WHERE id IN (${placeholders})`,
+             WHERE id IN (${placeholders})
+               AND (verified_at IS NULL OR verified_at < ?3 OR missing_runs != 0 OR status != 'active')`,
           )
-          .bind(now, runId, ...ids),
+          .bind(now, runId, cutoff, ...ids),
       );
     }
 
@@ -315,7 +382,7 @@ export class CanonicalStore {
     entityType: string,
     ids: { stableKey: string; sourceKey: string }[],
     runId: string,
-  ): Promise<void> {
+  ): Promise<number> {
     const statements: D1PreparedStatement[] = [];
     for (const part of chunk(ids, MAX_IN_PARAMS)) {
       const entityPlaceholders = part.map((_, i) => `?${i + 3}`).join(", ");
@@ -330,7 +397,9 @@ export class CanonicalStore {
           .bind(runId, entityType, ...part.map((i) => i.stableKey)),
       );
     }
-    if (statements.length > 0) await this.db.batch(statements);
+    if (statements.length === 0) return 0;
+    const results = await this.db.batch(statements);
+    return results.reduce((n, r) => n + Number(r.meta?.changes ?? 0), 0);
   }
 
   /** 開始抓取前先記錄，下一次排程就不會再挑同一個來源。 */
@@ -379,8 +448,9 @@ export class CanonicalStore {
     // 先讀出這輪沒寫過的列，扣掉記憶體裡這輪看到的，只更新真的沒看到的（通常是少數）
     const { results } = await this.db
       .prepare(
+        // 已是 inactive 的不再累加：狀態不會再變，原本每輪仍寫一次（staging 有資料累加到 8,000 多次）
         `SELECT id, stable_key FROM entities
-         WHERE source_id = ?1 AND (last_seen_run_id IS NULL OR last_seen_run_id != ?2)`,
+         WHERE source_id = ?1 AND status != 'inactive' AND (last_seen_run_id IS NULL OR last_seen_run_id != ?2)`,
       )
       .bind(sourceId, runId)
       .all<{ id: string; stable_key: string }>();
@@ -501,6 +571,7 @@ export class CanonicalStore {
       skipped: number;
       deferred: number;
       errors: unknown[];
+      metrics?: unknown;
     },
     now: string,
   ): Promise<void> {
@@ -508,7 +579,7 @@ export class CanonicalStore {
       .prepare(
         `UPDATE ingestion_runs SET finished_at = ?2, status = ?3, source_count = ?4, fetched_count = ?5,
            published_count = ?6, unchanged_count = ?7, failed_count = ?8, error_summary_json = ?9,
-           quarantined_count = ?10, skipped_count = ?11, deferred_count = ?12
+           quarantined_count = ?10, skipped_count = ?11, deferred_count = ?12, metrics_json = ?13
          WHERE id = ?1`,
       )
       .bind(
@@ -524,6 +595,7 @@ export class CanonicalStore {
         summary.quarantined,
         summary.skipped,
         summary.deferred,
+        summary.metrics === undefined ? null : JSON.stringify(summary.metrics),
       )
       .run();
   }

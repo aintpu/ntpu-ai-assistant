@@ -42,6 +42,8 @@ export interface IngestionRunOptions {
    */
   reverifyBefore?: string;
   trigger?: "scheduled" | "manual" | "test";
+  /** 這次執行最多送出幾個請求（預設 MAX_REQUESTS_PER_RUN）；排程一次跑多個來源時分配剩餘額度。 */
+  maxRequests?: number;
 }
 
 export interface IngestionRunSummary {
@@ -52,6 +54,8 @@ export interface IngestionRunSummary {
   startedAt: string;
   finishedAt: string;
   sourceCount: number;
+  /** 實際送出的請求數（含失敗）；排程用來分配剩餘額度。 */
+  requests: number;
   fetched: number;
   published: number;
   unchanged: number;
@@ -64,6 +68,26 @@ export interface IngestionRunSummary {
   /** 需要抓內文但超過單次上限、留到下一次執行的數量。 */
   deferred: number;
   errors: { sourceId: string; target: string; code: string; message: string }[];
+  /** 可觀測性指標（也寫入 ingestion_runs.metrics_json）。 */
+  metrics: IngestionMetrics;
+}
+
+export interface IngestionMetrics {
+  /** 這次執行送出的 D1 查詢回報的讀寫列數（計費依據）。 */
+  rows_read: number;
+  rows_written: number;
+  unchanged_count: number;
+  inserted_count: number;
+  updated_count: number;
+  /** 這次完整抓取沒看到、missing_runs 加一的筆數。 */
+  missing_count: number;
+  /** 之前被算過消失或已 inactive、這次又出現而恢復的筆數。 */
+  reactivated_count: number;
+  ingestion_duration_ms: number;
+  /** 來源層級：完整成功、部分成功、失敗的來源數。 */
+  successful_runs: number;
+  partial_runs: number;
+  failed_runs: number;
 }
 
 interface SourceResult {
@@ -75,6 +99,12 @@ interface SourceResult {
   quarantined: number;
   skipped: number;
   deferred: number;
+  inserted: number;
+  updated: number;
+  missing: number;
+  reactivated: number;
+  /** 實際送出的請求數（含失敗）。 */
+  requests?: number;
   errors: IngestionRunSummary["errors"];
 }
 
@@ -85,6 +115,7 @@ async function ingestSource(
   runId: string,
   deps: IngestionDeps,
   reverifyBefore?: string,
+  maxRequests = MAX_REQUESTS_PER_RUN,
 ): Promise<SourceResult> {
   const { store, clock } = deps;
   const sleep = deps.sleep ?? realSleep;
@@ -97,6 +128,10 @@ async function ingestSource(
     quarantined: 0,
     skipped: 0,
     deferred: 0,
+    inserted: 0,
+    updated: 0,
+    missing: 0,
+    reactivated: 0,
     errors: [],
   };
   await store.ensureSource(source, clock.nowIso());
@@ -146,7 +181,7 @@ async function ingestSource(
     if (plan.seen.length) {
       const ids = plan.seen.map((r) => ({ stableKey: recordKey(source, r.id, r.unit), sourceKey: `${r.unit}:${r.id}` }));
       seeIds(ids);
-      await store.markSeen(source.id, source.entityType, ids, runId);
+      result.reactivated += await store.markSeen(source.id, source.entityType, ids, runId);
     }
   } else {
     queue = adapter.start(source, clock.nowIso());
@@ -156,7 +191,7 @@ async function ingestSource(
   let requests = 0;
 
   while (queue.length > 0) {
-    if (requests >= MAX_REQUESTS_PER_RUN) {
+    if (requests >= maxRequests) {
       result.deferred += queue.length;
       break;
     }
@@ -232,7 +267,7 @@ async function ingestSource(
       if (outcome.seenIds?.length) {
         const ids = outcome.seenIds.map((id) => ({ stableKey: recordKey(source, id), sourceKey: id }));
         seeIds(ids);
-        await store.markSeen(source.id, source.entityType, ids, runId);
+        result.reactivated += await store.markSeen(source.id, source.entityType, ids, runId);
       }
 
       // 4. 算 hash、比對、有變動才寫新版本；整頁一個交易。
@@ -255,9 +290,13 @@ async function ingestSource(
       }
       let publishFailures = 0;
       try {
-        const counts = await store.publishPage(inputs, runId, clock.nowIso());
+        const counts = await store.publishPage(inputs, runId, clock.nowIso(), reverifyBefore);
         item.published = counts.created + counts.updated;
         item.unchanged = counts.unchanged;
+        result.inserted += counts.created;
+        result.updated += counts.updated;
+        // 這頁寫入（或確認沒變）的資料都算這輪看到；沒變的不一定寫入資料庫
+        for (const input of inputs) seenEntities.add(input.stableKey);
         await store.releaseFromQuarantine(
           source.id,
           outcome.records.map((r) => (r.unit ? `${r.unit}:${r.id}` : r.id)).filter((key) => quarantined.has(key)),
@@ -310,7 +349,7 @@ async function ingestSource(
   // 列表完整走完、且列表頁都成功，才判斷哪些資料從官網消失（規格 06 §37）。
   // 完整成功＝列表走完、每個請求都成功、沒有留到下一次的內文；只有完整成功才更新 last_success_at。
   if (listComplete && !fatalFailure) {
-    await store.markUnseen(source.id, runId, MISSING_RUNS_THRESHOLD, seenEntities);
+    result.missing += await store.markUnseen(source.id, runId, MISSING_RUNS_THRESHOLD, seenEntities);
     await store.pruneQuarantine(source.id, runId, seenQuarantine);
   }
   const okSteps = result.fetched - failedSteps;
@@ -320,6 +359,7 @@ async function ingestSource(
     result.status = okSteps > 0 || result.published + result.unchanged > 0 ? "partial" : "failed";
   }
   await store.setSourceResult(source.id, result.status, clock.nowIso(), result.deferred);
+  result.requests = requests;
   return result;
 }
 
@@ -372,9 +412,13 @@ export async function runIngestion(
 
   const runId = newId("run");
   const startedAt = deps.clock.nowIso();
+  const startedMs = Date.now();
+  const usageBefore = { ...deps.store.usage };
   await deps.store.createRun(runId, deps.environment, options.trigger ?? "manual", startedAt);
 
   const totals = { fetched: 0, published: 0, unchanged: 0, failed: 0, quarantined: 0, skipped: 0, deferred: 0 };
+  const counts = { inserted: 0, updated: 0, missing: 0, reactivated: 0 };
+  let requestsUsed = 0;
   const errors: IngestionRunSummary["errors"] = [];
   let okSources = 0;
   let partialSources = 0;
@@ -383,7 +427,14 @@ export async function runIngestion(
   // 來源之間互不影響；排程每次只跑一個來源，依序執行即為有界的並行度。
   for (const source of sources) {
     try {
-      const r = await ingestSource(source, runId, deps, options.reverifyBefore);
+      // 指定 maxRequests 時所有來源共用這個額度；沒指定時每個來源各自最多 MAX_REQUESTS_PER_RUN
+      const budget =
+        options.maxRequests === undefined
+          ? MAX_REQUESTS_PER_RUN
+          : Math.min(options.maxRequests, MAX_REQUESTS_PER_RUN) - requestsUsed;
+      if (budget <= 0) break;
+      const r = await ingestSource(source, runId, deps, options.reverifyBefore, budget);
+      requestsUsed += r.requests ?? 0;
       totals.fetched += r.fetched;
       totals.published += r.published;
       totals.unchanged += r.unchanged;
@@ -391,6 +442,10 @@ export async function runIngestion(
       totals.quarantined += r.quarantined;
       totals.skipped += r.skipped;
       totals.deferred += r.deferred;
+      counts.inserted += r.inserted;
+      counts.updated += r.updated;
+      counts.missing += r.missing;
+      counts.reactivated += r.reactivated;
       errors.push(...r.errors);
       if (r.status === "success") okSources++;
       else if (r.status === "partial") partialSources++;
@@ -409,7 +464,24 @@ export async function runIngestion(
         ? "failed"
         : "partial";
   const finishedAt = deps.clock.nowIso();
+  const metrics: IngestionMetrics = {
+    rows_read: 0,
+    rows_written: 0,
+    unchanged_count: totals.unchanged,
+    inserted_count: counts.inserted,
+    updated_count: counts.updated,
+    missing_count: counts.missing,
+    reactivated_count: counts.reactivated,
+    ingestion_duration_ms: Date.now() - startedMs,
+    successful_runs: okSources,
+    partial_runs: partialSources,
+    failed_runs: failedSources,
+  };
+  // 讀寫列數含 createRun 與 finishRun 本身（finishRun 估 1 列：它只更新這次執行的那一列）
+  metrics.rows_read = deps.store.usage.rowsRead - usageBefore.rowsRead;
+  metrics.rows_written = deps.store.usage.rowsWritten - usageBefore.rowsWritten + 1;
   const summary: IngestionRunSummary = {
+    requests: requestsUsed,
     type: "ingestion_run",
     runId,
     environment: deps.environment,
@@ -419,6 +491,7 @@ export async function runIngestion(
     sourceCount: sources.length,
     ...totals,
     errors,
+    metrics,
   };
   await deps.store.finishRun(runId, { ...summary, errors }, finishedAt);
   return summary;
