@@ -90,7 +90,7 @@ class TestStatement {
   runSync() {
     this.check();
     const info = this.db.sqlite.prepare(this.sql).run(...this.args());
-    return { success: true, meta: { changes: Number(info.changes) }, results: [] };
+    return { success: true, meta: { changes: Number(info.changes), rows_written: Number(info.changes), rows_read: 0 }, results: [] };
   }
 
   async run() {
@@ -104,6 +104,7 @@ class TestStatement {
 
   async all<T>() {
     this.check();
-    return { success: true, results: this.db.sqlite.prepare(this.sql).all(...this.args()) as T[], meta: {} };
+    const results = this.db.sqlite.prepare(this.sql).all(...this.args()) as T[];
+    return { success: true, results, meta: { rows_read: results.length, rows_written: 0 } };
   }
 }

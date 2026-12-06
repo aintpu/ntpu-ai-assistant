@@ -41,8 +41,16 @@ describe("ingestion vertical slice: ORD announcements", () => {
     const second = await run();
     expect(second).toMatchObject({ status: "success", published: 0, unchanged: 3 });
     expect(db.count("record_versions")).toBe(0);
+    // 一小時內重跑：內容沒變，不重寫任何 entity（D1 寫入只有執行紀錄本身）
+    const first = clock.now;
     const verified = db.rows<{ verified_at: string; version: number }>("SELECT verified_at, version FROM entities");
-    expect(verified.every((r) => r.version === 1 && r.verified_at === clock.now)).toBe(true);
+    expect(verified.every((r) => r.version === 1 && r.verified_at !== first)).toBe(true);
+    expect(second.metrics).toMatchObject({ unchanged_count: 3, inserted_count: 0, updated_count: 0, missing_count: 0 });
+    // 隔天再跑：verified_at 更新（每列一天最多寫一次）
+    clock.advance(86_400);
+    await run();
+    const later = db.rows<{ verified_at: string }>("SELECT verified_at FROM entities");
+    expect(later.every((r) => r.verified_at === clock.now)).toBe(true);
   });
 
   it("T-002 changed content: old version kept, current version + 1", async () => {

@@ -2,7 +2,7 @@ import { CanonicalStore } from "../db/canonical-store";
 import { systemClock } from "../shared/clock";
 import { R2ManualInbox } from "./manual-inbox";
 import { R2RawArchive } from "./raw-archive";
-import { pickDueSource, runIngestion } from "./run-ingestion";
+import { MAX_REQUESTS_PER_RUN, pickDueSource, runIngestion, type IngestionDeps, type IngestionRunSummary } from "./run-ingestion";
 import { assertRegistryValid, getSource } from "./source-registry";
 
 export interface IngestEnv {
@@ -13,9 +13,65 @@ export interface IngestEnv {
   ENVIRONMENT: string;
 }
 
-/** 專門處理公告附件的排程（與每 10 分鐘挑來源的排程錯開 5 分鐘），讓第一次補齊不必和其他來源搶時間。 */
-export const ATTACHMENT_CRON = "5-59/10 * * * *";
+/**
+ * 排程（2026-12-06 起每小時一次，原本每 10 分鐘；見 wrangler.ingest.jsonc）：
+ * 整點挑到期的來源，一次依序跑多個，直到請求額度、時間或來源數用完；半點專門處理公告附件。
+ */
+export const SOURCE_CRON = "0 * * * *";
+export const ATTACHMENT_CRON = "30 * * * *";
 export const ATTACHMENT_SOURCE_ID = "announcement-attachments";
+/** 一次排程最多跑幾個來源、最多花多久（Cron 單次執行上限 15 分鐘）。請求總數不超過 MAX_REQUESTS_PER_RUN。 */
+export const MAX_SOURCES_PER_INVOCATION = 12;
+export const INVOCATION_TIME_BUDGET_MS = 10 * 60 * 1000;
+/** 剩餘請求額度低於這個數就不再挑新來源（避免來源只抓到一兩頁就被切斷）。 */
+const MIN_REQUESTS_FOR_NEXT_SOURCE = 20;
+
+/**
+ * 一次排程要做的事。cron 為 source:<來源 id> 或 reverify:<來源 id>:<ISO 時間> 時只跑指定來源
+ * （本機或 staging 手動執行用；正式環境的 cron 字串只來自 wrangler 設定，無法帶入）。
+ */
+export async function runScheduled(cron: string, deps: IngestionDeps, now: () => number = Date.now): Promise<IngestionRunSummary[]> {
+  const [mode, id, ...rest] = cron.split(":") as [string, string | undefined, ...string[]];
+  const reverifyBefore = mode === "reverify" ? rest.join(":") : "";
+  if (mode === "reverify" && Number.isNaN(Date.parse(reverifyBefore))) {
+    console.error(JSON.stringify({ type: "ingestion_error", reason: "reverify needs an ISO time" }));
+    return [];
+  }
+  const requested =
+    cron === ATTACHMENT_CRON
+      ? getSource(ATTACHMENT_SOURCE_ID)
+      : mode === "source" || mode === "reverify"
+        ? getSource(id ?? "")
+        : undefined;
+  if (requested) {
+    const summary = await runIngestion(deps, {
+      sourceIds: [requested.id],
+      trigger: cron === ATTACHMENT_CRON ? "scheduled" : "manual",
+      reverifyBefore: mode === "reverify" ? reverifyBefore : undefined,
+    });
+    console.log(JSON.stringify(summary));
+    return [summary];
+  }
+  if (mode === "source" || mode === "reverify") {
+    console.error(JSON.stringify({ type: "ingestion_error", reason: "unknown source" }));
+    return [];
+  }
+  const deadline = now() + INVOCATION_TIME_BUDGET_MS;
+  let remaining = MAX_REQUESTS_PER_RUN;
+  const summaries: IngestionRunSummary[] = [];
+  while (summaries.length < MAX_SOURCES_PER_INVOCATION && remaining >= MIN_REQUESTS_FOR_NEXT_SOURCE && now() < deadline) {
+    // 挑到的來源開始時就記下 last_started_at，下一圈不會再挑到同一個
+    const source = await pickDueSource(deps.store, deps.clock.nowIso());
+    if (!source) break;
+    const summary = await runIngestion(deps, { sourceIds: [source.id], trigger: "scheduled", maxRequests: remaining });
+    // 每次執行輸出一筆結構化摘要（規格 06 §25），不含回應內容或任何金鑰。
+    console.log(JSON.stringify(summary));
+    summaries.push(summary);
+    remaining -= Math.max(1, summary.requests);
+  }
+  if (summaries.length === 0) console.log(JSON.stringify({ type: "ingestion_idle", reason: "no source due" }));
+  return summaries;
+}
 
 assertRegistryValid();
 
@@ -38,36 +94,6 @@ export default {
       environment: env.ENVIRONMENT,
       ai: env.AI,
     };
-    ctx.waitUntil(
-      (async () => {
-        // 本機可用 /__scheduled?cron=source:<來源 id> 指定來源；
-        // cron=reverify:<來源 id>:<ISO 時間> 重新驗證在那之前驗證過的內文（重複執行到 deferred 為 0）。
-        // 正式環境的 cron 字串只來自 wrangler 設定，無法帶入這兩種值。
-        const [mode, id, ...rest] = controller.cron.split(":") as [string, string | undefined, ...string[]];
-        const reverifyBefore = mode === "reverify" ? rest.join(":") : "";
-        if (mode === "reverify" && Number.isNaN(Date.parse(reverifyBefore))) {
-          console.error(JSON.stringify({ type: "ingestion_error", reason: "reverify needs an ISO time" }));
-          return;
-        }
-        const requested =
-          controller.cron === ATTACHMENT_CRON
-            ? getSource(ATTACHMENT_SOURCE_ID)
-            : mode === "source" || mode === "reverify"
-              ? getSource(id ?? "")
-              : undefined;
-        const source = requested ?? (await pickDueSource(deps.store, systemClock.nowIso()));
-        if (!source) {
-          console.log(JSON.stringify({ type: "ingestion_idle", reason: "no source due" }));
-          return;
-        }
-        const summary = await runIngestion(deps, {
-          sourceIds: [source.id],
-          trigger: "scheduled",
-          reverifyBefore: mode === "reverify" && requested !== undefined ? reverifyBefore : undefined,
-        });
-        // 每次執行輸出一筆結構化摘要（規格 06 §25），不含回應內容或任何金鑰。
-        console.log(JSON.stringify(summary));
-      })(),
-    );
+    ctx.waitUntil(runScheduled(controller.cron, deps).then(() => undefined));
   },
 } satisfies ExportedHandler<IngestEnv>;
