@@ -226,6 +226,25 @@ describe("ingestion vertical slice: ORD announcements", () => {
     expect(db.count("entities")).toBe(3);
   });
 
+  it("seen-but-unchanged rows are not rewritten; only missing or reappearing rows are written (D1 rows written)", async () => {
+    await run();
+    const store = deps.store as CanonicalStore;
+    const keys = [1, 2, 3].map((n) => ({ stableKey: `ord:${publication(n)._id}`, sourceKey: publication(n)._id }));
+    const writes = async (fn: () => Promise<unknown>) => {
+      const before = db.rows<{ s: string }>("SELECT group_concat(last_seen_run_id || missing_runs || status) AS s FROM entities")[0]!.s;
+      await fn();
+      return before !== db.rows<{ s: string }>("SELECT group_concat(last_seen_run_id || missing_runs || status) AS s FROM entities")[0]!.s;
+    };
+    // 全部看到、都沒被算過消失：不寫任何列，也不算消失
+    expect(await writes(() => store.markSeen("ord-announcements", "announcement", keys, "run_b"))).toBe(false);
+    expect(await store.markUnseen("ord-announcements", "run_b", MISSING_RUNS_THRESHOLD, new Set(keys.map((k) => k.stableKey)))).toBe(0);
+    // 第 3 則這輪沒看到：只寫那一列
+    expect(await store.markUnseen("ord-announcements", "run_c", MISSING_RUNS_THRESHOLD, new Set(keys.slice(0, 2).map((k) => k.stableKey)))).toBe(1);
+    // 下一輪又出現：重設 missing_runs
+    await store.markSeen("ord-announcements", "announcement", keys.slice(2), "run_d");
+    expect(db.rows<{ n: number }>("SELECT MAX(missing_runs) AS n FROM entities")[0]!.n).toBe(0);
+  });
+
   it("zero records while data exists is treated as drift, not as mass disappearance", async () => {
     await run();
     strapi.items = [];

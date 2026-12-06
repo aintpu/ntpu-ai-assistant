@@ -24,8 +24,8 @@
   "env": {
     "staging": {
       "name": "ntpu-aia-ingest-staging",
-      // Cron 以 UTC 解讀：每天 18:00 UTC＝台灣時間 02:00。
-      "triggers": { "crons": ["*/10 * * * *", "5-59/10 * * * *"] },
+      // staging 只供測試：每天跑一次（臺灣時間 11:00），不再與正式環境同頻率抓真實來源（2026-12-06 老師查 D1 寫入量）
+      "triggers": { "crons": ["0 3 * * *"] },
       "ai": { "binding": "AI" },
       "limits": { "cpu_ms": 120000 },
       "vars": { "ENVIRONMENT": "staging" },
