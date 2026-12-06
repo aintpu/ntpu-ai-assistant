@@ -600,7 +600,9 @@ export class CanonicalStore {
       .run();
   }
 
+  /** id 相同時覆蓋（先記「處理中」、處理完再寫結果）。 */
   async recordItem(item: {
+    id?: string;
     runId: string;
     sourceId: string;
     target: string;
@@ -620,13 +622,13 @@ export class CanonicalStore {
   }): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO ingestion_items (id, run_id, source_id, target, status, http_status, raw_snapshot_key,
+        `INSERT OR REPLACE INTO ingestion_items (id, run_id, source_id, target, status, http_status, raw_snapshot_key,
            raw_hash, records_parsed, records_published, records_unchanged, error_code, error_message,
            started_at, finished_at, records_quarantined, records_skipped)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`,
       )
       .bind(
-        newId("item"),
+        item.id ?? newId("item"),
         item.runId,
         item.sourceId,
         item.target,

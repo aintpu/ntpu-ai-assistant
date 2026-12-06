@@ -104,3 +104,59 @@ describe("announcement attachments", () => {
     expect(summary).toMatchObject({ status: "success", fetched: 0, deferred: 0 });
   });
 });
+
+describe("announcement attachments: worker killed mid-file", () => {
+  it("a file that kills the worker (memory limit) is skipped next run instead of blocking every run", async () => {
+    const db2 = new TestD1();
+    const strapi = new FakeStrapi([], { ord_ntpu: [attachmentPublication] });
+    const tried: string[] = [];
+    const base = {
+      store: new CanonicalStore(db2.asD1()),
+      archive: new MemoryRawArchive(),
+      clock: new FixedClock(),
+      environment: "test",
+      sleep: async () => {},
+      ai: { async run() { return { response: "海報" }; } },
+    };
+    const serve = (url: URL) => {
+      const file = FILES[url.pathname]!;
+      return new Response(file.bytes, { status: 200, headers: { "content-type": file.type } });
+    };
+    await runIngestion({ ...base, fetch: strapi.fetch }, { sourceIds: ["ord-announcements"], trigger: "test" });
+    // 第一輪：第一個附件讓 Worker 被終止（請求永遠不回來，模擬記憶體上限直接中止）
+    let killer = "";
+    const hung = runIngestion(
+      {
+        ...base,
+        fetch: (request: Request) => {
+          const url = new URL(request.url);
+          if (!killer) killer = url.pathname;
+          return new Promise<Response>(() => {});
+        },
+      },
+      { sourceIds: ["announcement-attachments"], trigger: "test" },
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    void hung;
+    expect(killer).not.toBe("");
+    // 第二輪：跳過剛才那個檔案，其他照常處理
+    const summary = await runIngestion(
+      {
+        ...base,
+        fetch: async (request: Request) => {
+          const url = new URL(request.url);
+          tried.push(url.pathname);
+          return serve(url);
+        },
+      },
+      { sourceIds: ["announcement-attachments"], trigger: "test" },
+    );
+    expect(tried).not.toContain(killer);
+    expect(tried.length).toBe(Object.keys(FILES).length - 1);
+    expect(summary.fetched).toBe(Object.keys(FILES).length - 1);
+    const [interrupted] = db2.rows<{ error_code: string; status: string }>(
+      `SELECT error_code, status FROM ingestion_items WHERE target LIKE '%${killer}'`,
+    );
+    expect(interrupted).toEqual({ error_code: "INTERRUPTED", status: "failed" });
+  });
+});
