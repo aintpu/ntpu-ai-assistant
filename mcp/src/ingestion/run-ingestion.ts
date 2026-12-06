@@ -200,6 +200,7 @@ async function ingestSource(
     requests++;
     const startedAt = clock.nowIso();
     const item = {
+      id: newId("item"),
       runId,
       sourceId: source.id,
       target: step.request.target,
@@ -217,6 +218,11 @@ async function ingestSource(
       startedAt,
       finishedAt: startedAt,
     };
+    // 由資料庫排程的來源（公告附件）：處理前先記一筆失敗。Worker 若因記憶體上限被直接終止，這筆留著，
+    // 下一輪依「最近失敗」跳過它，不會每輪都卡在同一個檔案（2026-12-06：附件排程從 11/28 起每輪都被終止）。
+    if (adapter.plan) {
+      await store.recordItem({ ...item, errorCode: "INTERRUPTED", errorMessage: "worker stopped before this item finished (e.g. memory limit)" });
+    }
     try {
       // 1. 抓取（只會連到來源設定允許的網址）
       const snapshot = await fetchSource(source, step.request, deps);
