@@ -242,3 +242,14 @@ push `main` 後由 GitHub Actions 預建 FAISS、建置 Next.js static export，
 - `upstream`：<https://github.com/borjen/ntpu-ai-assistant>
 
 若要同步原始專案，請先檢視差異，不要直接覆蓋部署設定與本專案 Prompt。
+
+## 作者與著作權
+
+主要開發者：**盧信廷（Lu Bob，GitHub [@luboblu](https://github.com/luboblu)）**<br>
+共同貢獻者：[@aintpu](https://github.com/aintpu)、[@borjen](https://github.com/borjen)、[@wesleyseawatch2](https://github.com/wesleyseawatch2)
+
+© 2026 盧信廷 Lu Bob 及上列共同貢獻者. All rights reserved.
+
+本專案之程式碼、系統設計與文件，著作權及其他智慧財產權由主要開發者與共同貢獻者依各自之貢獻享有，受中華民國著作權法及相關法律保護。未經權利人書面同意，不得重製、改作、散布、公開傳輸或作商業使用。詳見 [LICENSE](LICENSE)。
+
+本專案引用之第三方資料、套件與素材，權利屬原權利人所有，依其授權條款使用。
