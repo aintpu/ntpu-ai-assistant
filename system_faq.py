@@ -70,6 +70,9 @@ class QueryDomain(str, Enum):
     REBE = "REBE"  # 不動產與城鄉環境學系
     UP = "UP"  # 都市計劃研究所
     INRM = "INRM"  # 自然資源與環境管理研究所
+    COECS = "COECS"  # 電機資訊學院（只有 MCP 資料）
+    CSIE = "CSIE"  # 資訊工程學系
+    CE = "CE"  # 通訊工程學系
     OTHER = "OTHER"
 
 

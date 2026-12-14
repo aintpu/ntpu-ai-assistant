@@ -43,6 +43,8 @@ DEPT_TO_MCP_UNIT = {
     "colaw": "law", "law": "lawdept",  # 法律學院（new.ntpu.edu.tw/law）、法律學系（www.law.ntpu.edu.tw）
     # 公共事務學院（new.ntpu.edu.tw/public-affairs）與所屬系所
     "copa": "public-affairs", "pa": "pa", "finc": "finc", "rebe": "rebe", "up": "up", "inrm": "inrm",
+    # 電機資訊學院（new.ntpu.edu.tw/computer-science）、資訊工程學系、通訊工程學系
+    "coecs": "computer-science", "csie": "csie", "ce": "ce",
 }
 
 
@@ -98,6 +100,9 @@ DEPT_TO_MCP_RECORD_UNITS = {
     "rebe": (None, None),
     "up": (None, None),
     "inrm": (None, None),
+    "coecs": (None, None),
+    "csie": (None, None),
+    "ce": (None, None),
 }
 
 
@@ -145,6 +150,7 @@ DEPT_TO_MCP_PAGE_UNIT = {
     "soc": "sociology", "sw": "sw", "crm": "crm",
     "colaw": "law", "law": "lawdept",
     "copa": "public-affairs", "pa": "pa", "finc": "finc", "rebe": "rebe", "up": "up", "inrm": "inrm",
+    "coecs": "computer-science", "csie": "csie", "ce": "ce",
 }
 
 

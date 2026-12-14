@@ -1,6 +1,6 @@
 import { validateSourceDefinition } from "./url-policy";
 import { ATTACHMENT_HOST, ATTACHMENT_PATH } from "./adapters/attachments";
-import { MIS_POST_PATH, MODULE_CMS_QUERY, RPAGE_DETAIL_PATH, SOC_NEWS_PATH, FINC_LISTS, PA_LISTS, PA_DETAIL_PATHS, REBE_LISTS, REBE_DETAIL_PATHS, WP_PATH } from "./adapters/html-sites";
+import { MIS_POST_PATH, MODULE_CMS_QUERY, RPAGE_DETAIL_PATH, SOC_NEWS_PATH, FINC_LISTS, PA_LISTS, PA_DETAIL_PATHS, REBE_LISTS, REBE_DETAIL_PATHS, CSIE_LISTS, CE_LISTS, WP_PATH } from "./adapters/html-sites";
 import { OFFICIALS } from "./officials";
 import type { FetchPolicy, PersonalDataGuard, SourceDefinition } from "./types";
 
@@ -293,6 +293,28 @@ const REBE_PAGES: { path: string; query?: Record<string, string> }[] = [
 ];
 const REBE_PATHS = [...new Set(REBE_PAGES.map((p) => p.path))];
 const REBE_LIST_PATHS = [...new Set(REBE_LISTS.map((l) => l.path))];
+
+/**
+ * 資工系（www.csie.ntpu.edu.tw）固定頁（2026-12-15 查選單）：師資各類別、學術會議，以及各選單下的內文頁。
+ * 修業辦法、專題、入學資訊每學年一頁：只收最近三個學年（更早的學年頁面內容相同或已不適用）。
+ * 榮譽榜是個別系友的介紹，不收。
+ */
+const CSIE_PAGES = [
+  ...[1, 109, 111, 112, 113, 114, 115, 1155].map((n) => `/pages/${n}`),
+  ...[1123, 1124, 62, 63, 65, 66, 149, 1652, 138, 139, 2286, 2170, 2042, 2287, 2168, 2037, 1209, 1210, 1211, 1212, 2312, 2204, 2221,
+    469, 471, 154, 1673, 1258, 1899, 1794, 1638, 714, 1175, 2338, 2235, 2116, 85, 1226].map((n) => `/pages_detail/${n}`),
+].map((path) => ({ path }));
+/**
+ * 通訊系（www.ce.ntpu.edu.tw）固定頁：上方選單（系所簡介、師資、招生、實驗室、實習徵才、課程）與左側專區、課務訊息。
+ * 多數頁面本身沒有標題（榮譽榜等列表頁連選單上都沒有自己的連結），標題用選單名稱。
+ */
+const CE_PAGES: { path: string; query: Record<string, string>; title: string }[] = [
+  ...([[1, "系所簡介"], [2, "教育目標"], [26, "師資介紹：通訊工程學系"], [28, "師資介紹：行政人員"], [42, "招生資訊"], [5, "實驗室介紹"],
+    [7, "實習徵才"], [10, "課程規畫"]] as const).map(([n, title]) => ({ path: "/mods/basic/content_top.php", query: { top: String(n) }, title })),
+  ...([[2, "專題製作"], [4, "學分學程／微學程"], [5, "獎學金"], [10, "榮譽榜"], [16, "問與答"]] as const)
+    .map(([n, title]) => ({ path: "/mods/basic/content_left.php", query: { left: String(n) }, title })),
+  { path: "/mods/basic/news.php", query: { news: "4" }, title: "課務訊息：一貫修讀學碩士學位申請" },
+];
 
 /**
  * 都市計劃研究所、自然資源與環境管理研究所（WordPress）的頁面編號：/index.php?rest_route=/wp/v2/pages 列出的已發布頁面，
@@ -633,6 +655,9 @@ export const UNIT_NAMES: Record<string, string> = {
   up: "都市計劃研究所",
   inrm: "自然資源與環境管理研究所",
   finc: "財政學系",
+  "computer-science": "電機資訊學院",
+  csie: "資訊工程學系",
+  ce: "通訊工程學系",
 };
 
 /**
@@ -662,6 +687,8 @@ const STRAPI_ANNOUNCEMENT_UNITS: { unit: string; siteKey: string; newsUrlBase?: 
   { unit: "law", siteKey: "law_ntpu" },
   // 2026-12-14 加入（使用者指定）：公共事務學院
   { unit: "public-affairs", siteKey: "public_affairs_ntpu" },
+  // 2026-12-15 加入（使用者指定）：電機資訊學院
+  { unit: "computer-science", siteKey: "computer_science_ntpu" },
 ];
 
 /**
@@ -705,6 +732,8 @@ const SITE_PAGE_PREFIXES: { id: string; unit: string; prefix: string }[] = [
   { id: "law", unit: "law", prefix: "/law/" },
   // 含民意與選舉研究中心（/public-affairs/public-opinion）
   { id: "public-affairs", unit: "public-affairs", prefix: "/public-affairs/" },
+  // 含人工智慧與資通訊技術研究中心（/computer-science/catr）、產業碩士專班（/computer-science/imaster）、博士班（/computer-science/dctorate）
+  { id: "computer-science", unit: "computer-science", prefix: "/computer-science/" },
 ];
 
 /** 公告附件檔案（cms-carrier.ntpu.edu.tw/uploads/）：每個請求間隔 0.5 秒，單檔上限 15 MB。 */
@@ -745,6 +774,7 @@ const DOCUMENT_SITES: { unit: string; site: string; siteKey?: string }[] = [
   { unit: "social-sciences", site: "social-sciences", siteKey: "social_sciences_ntpu" },
   { unit: "law", site: "law" },
   { unit: "public-affairs", site: "public-affairs", siteKey: "public_affairs_ntpu" },
+  { unit: "computer-science", site: "computer-science", siteKey: "computer_science_ntpu" },
 ];
 
 const strapiOrigin = {
@@ -1382,6 +1412,86 @@ const WEB_SOURCES: SourceDefinition[] = [
     },
     parser: "html-pages",
     adapter: { kind: "html-pages", site: "rebe", pages: REBE_PAGES },
+    entityType: "page",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    // 資工系：四個公告分類，各一頁列出全部（約 1,100 則，每次 150 則，首次約一週抓完）
+    id: "csie-announcements",
+    sourceUnit: "csie",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://www.csie.ntpu.edu.tw/pages/7",
+    newsUrlBase: "https://www.csie.ntpu.edu.tw/pages_detail",
+    origin: "https://www.csie.ntpu.edu.tw",
+    allowedPathPrefixes: [...CSIE_LISTS.map((n) => `/pages/${n}`), "/pages_detail/"],
+    entrypoints: CSIE_LISTS.map((n) => `/pages/${n}`),
+    pathRules: [/^\/pages_detail\/\d{1,7}$/],
+    parser: "html-news",
+    adapter: { kind: "html-news", site: "csie-php", maxDetailsPerRun: 150, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+    entityType: "announcement",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    id: "csie-site-pages",
+    sourceUnit: "csie",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://www.csie.ntpu.edu.tw/",
+    newsUrlBase: "https://www.csie.ntpu.edu.tw",
+    origin: "https://www.csie.ntpu.edu.tw",
+    allowedPathPrefixes: CSIE_PAGES.map((p) => p.path),
+    entrypoints: CSIE_PAGES.map((p) => p.path),
+    parser: "html-pages",
+    adapter: { kind: "html-pages", site: "csie", pages: CSIE_PAGES },
+    entityType: "page",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    // 通訊系：系辦公告、招生快訊、學術活動（GET page 翻頁），內文 post.php?id=
+    id: "ce-announcements",
+    sourceUnit: "ce",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://www.ce.ntpu.edu.tw/mods/basic/news.php?news=1",
+    newsUrlBase: "https://www.ce.ntpu.edu.tw/mods/basic/post.php",
+    origin: "https://www.ce.ntpu.edu.tw",
+    allowedPathPrefixes: ["/mods/basic/news.php", "/mods/basic/post.php"],
+    entrypoints: ["/mods/basic/news.php", "/mods/basic/post.php"],
+    queryRules: {
+      "/mods/basic/news.php": { news: new RegExp(`^(${CE_LISTS.join("|")})$`), page: /^\d{1,3}$/ },
+      "/mods/basic/post.php": { id: /^\d{1,7}$/ },
+    },
+    parser: "html-news",
+    adapter: { kind: "html-news", site: "ce-php", maxDetailsPerRun: 60, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+    entityType: "announcement",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    id: "ce-site-pages",
+    sourceUnit: "ce",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://www.ce.ntpu.edu.tw/",
+    newsUrlBase: "https://www.ce.ntpu.edu.tw",
+    origin: "https://www.ce.ntpu.edu.tw",
+    allowedPathPrefixes: [...new Set(CE_PAGES.map((p) => p.path))],
+    entrypoints: [...new Set(CE_PAGES.map((p) => p.path))],
+    queryRules: {
+      "/mods/basic/content_top.php": { top: /^\d{1,3}$/ },
+      "/mods/basic/content_left.php": { left: /^\d{1,3}$/ },
+      "/mods/basic/news.php": { news: /^4$/ },
+    },
+    parser: "html-pages",
+    adapter: { kind: "html-pages", site: "ce", pages: CE_PAGES },
     entityType: "page",
     enabled: true,
     fetch: { ...HTML_FETCH, methods: ["GET"] },

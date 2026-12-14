@@ -239,6 +239,21 @@
       "phone": "(02)2674-8189 轉 67340（行政助理）",
       "source": "https://inrm.ntpu.edu.tw/?page_id=76",
       "members": "https://inrm.ntpu.edu.tw/?page_id=74"
+    },
+    "coecs": {
+      "phone": "02-8674-1111 #68891（執行秘書）、#68911（院秘書）",
+      "source": "https://new.ntpu.edu.tw/computer-science/contacts",
+      "members": "https://new.ntpu.edu.tw/computer-science/faculty"
+    },
+    "csie": {
+      "phone": "02-8674-1111 #68888",
+      "source": "https://www.csie.ntpu.edu.tw/",
+      "members": "https://www.csie.ntpu.edu.tw/pages/1"
+    },
+    "ce": {
+      "phone": "02-8674-1111 #68880、#68881",
+      "source": "https://www.ce.ntpu.edu.tw/",
+      "members": "https://www.ce.ntpu.edu.tw/mods/basic/content_top.php?top=26"
     }
   }
 }
