@@ -169,6 +169,52 @@ describe("College of Social Sciences departments added 2026-11-14", () => {
   });
 });
 
+describe("College of Public Affairs units added 2026-12-14", () => {
+  const body = (got: ReturnType<typeof rows>, u: string) => JSON.parse(got.find((r) => r.source_url === u)!.payload_json).bodyText as string;
+
+  it("finance reads /news and /data article lists (external links skipped), teacher duties and data categories", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["finc-announcements", "finc-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    const got = rows("finc");
+    const news = got.filter((r) => r.entity_type === "announcement").map((r) => r.stable_key);
+    expect(news).toContain("finc:fincFincNews0001");
+    expect(news).toContain("finc:fincFincData0039");
+    expect(news.some((k) => k.includes("FincExt"))).toBe(false);
+    expect(body(got, "https://finc.ntpu.edu.tw/teacher?cate=1")).toContain("經歷：系主任");
+    expect(body(got, "https://finc.ntpu.edu.tw/data/10?cate=39")).toContain("面試名單 39");
+  });
+
+  it("public administration dedupes articles shared across lists and titles pages by breadcrumb", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["pa-announcements", "pa-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    const got = rows("pa");
+    const shared = got.filter((r) => r.stable_key === "pa:pa0005000");
+    expect(shared).toHaveLength(1);
+    expect(shared[0]!.source_url).toBe("https://pa.ntpu.edu.tw/news_detail?id=5000");
+    expect(got.find((r) => r.source_url === "https://pa.ntpu.edu.tw/student_detail?id=5006")).toBeDefined();
+    expect(got.find((r) => r.entity_type === "page")!.title).toBe("系所介紹：教育目標");
+  });
+
+  it("real estate reads JSP lists by dm_id with dates, and detail pages by np_no", async () => {
+    await runIngestion(deps, { sourceIds: ["rebe-announcements"], trigger: "test" });
+    const first = rows("rebe").find((r) => r.stable_key === "rebe:rebeNP1735034035081")!;
+    expect(first.source_url).toBe("https://www.rebe.ntpu.edu.tw/web/news/news_in.jsp?np_no=NP1735034035081");
+    expect(JSON.parse(first.payload_json).bodyText).toContain("不動產系公告內文");
+  });
+
+  it("WordPress institutes read posts and pages through the REST API, with the official link", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["up-announcements", "inrm-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    const posts = rows("up");
+    expect(posts.map((r) => r.stable_key)).toEqual(["up:up0000011", "up:up0000012"]);
+    expect(posts[0]!.source_url).toBe("https://urbanplanning.ntpu.edu.tw/?p=11");
+    expect(JSON.parse(posts[0]!.payload_json).bodyText).not.toContain(".x{}");
+    const page = rows("inrm")[0]!;
+    expect(page.source_url).toMatch(/^https:\/\/inrm\.ntpu\.edu\.tw\/about-\d+\/$/);
+    expect(page.title).toBe("研究所簡介");
+  });
+});
+
 describe("html news: one unparseable detail page", () => {
   it("is quarantined instead of failing the run, and is not re-fetched on the next run", async () => {
     const sites = new FakeSites();

@@ -64,6 +64,12 @@ class QueryDomain(str, Enum):
     CRM = "CRM"  # 犯罪學研究所（只有 MCP 資料）
     COLAW = "COLAW"  # 法律學院（只有 MCP 資料）
     LAW = "LAW"  # 法律學系（只有 MCP 資料）
+    COPA = "COPA"  # 公共事務學院（只有 MCP 資料）
+    PA = "PA"  # 公共行政暨政策學系
+    FINC = "FINC"  # 財政學系
+    REBE = "REBE"  # 不動產與城鄉環境學系
+    UP = "UP"  # 都市計劃研究所
+    INRM = "INRM"  # 自然資源與環境管理研究所
     OTHER = "OTHER"
 
 

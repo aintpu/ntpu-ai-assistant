@@ -38,7 +38,8 @@ export interface HtmlSite {
   listRequest(page: number, list?: number): SourceRequest;
   detailRequest(id: string, item?: ListItem): SourceRequest;
   detailUrl(id: string, item?: ListItem): string;
-  parseList(html: string): ListPage;
+  /** page：目前是第幾頁（只有列表回應裡沒有總頁數的網站需要，例如 WordPress REST）。 */
+  parseList(html: string, page?: number): ListPage;
   parseDetail(html: string, id: string): DetailPage;
 }
 
@@ -774,6 +775,400 @@ export function parseLawPage(html: string, path: string, cate: string | undefine
   };
 }
 
+// ── 財政學系 finc.ntpu.edu.tw（Nuxt，與法律系同廠商的較新版本；2026-12-14 加入）──────────────────
+// 頁面資料的欄位改名：公告列表與師資都是 resListzh-TW、內文與介紹頁是 resDatazh-TW、/data 頁的欄位沒有 zh-TW 後綴。
+// 公告列表只有第一頁在頁面裡（每頁 10 則；翻頁走瀏覽器端 API，不使用），所以每個分類只收最新 10 則。
+
+const FINC_ORIGIN = "https://finc.ntpu.edu.tw";
+/**
+ * 公告列表：/news 三個分類（最新公告、學術活動、獎助學金），加上 /data 分類頁的文章清單（招生面試名單、法規、
+ * 榮譽榜等；這些文章的內文也在 /news/<代碼>，分類頁只有標題）。
+ */
+export const FINC_LISTS: { path: "/news" | `/data/${number}`; cate: number }[] = [
+  ...[1, 2, 4].map((cate) => ({ path: "/news" as const, cate })),
+  ...([[1, 1], [10, 39], [11, 41], [12, 47], [4, 8], [9, 30], [14, 49], [6, 21], [7, 25], [7, 26], [7, 55], [7, 56]] as const).map(
+    ([type, cate]) => ({ path: `/data/${type}` as const, cate }),
+  ),
+];
+
+const nuxtKey = (data: Record<string, unknown>, base: string): Obj => asObj(data[`${base}zh-TW`] ?? data[base]);
+
+export const fincSite: HtmlSite = {
+  origin: FINC_ORIGIN,
+  listPath: "/news",
+  detailPath: "/news/",
+  listCount: FINC_LISTS.length,
+
+  listRequest(_page, list = 0) {
+    const { path, cate } = FINC_LISTS[list] ?? FINC_LISTS[0]!;
+    return { target: `${path}?cate=${cate}`, path, method: "GET", query: { cate: String(cate) } };
+  },
+
+  detailRequest(id, item) {
+    const path = lawNewsPath(id, item);
+    return { target: path, path, method: "GET" };
+  },
+
+  detailUrl(id, item) {
+    return `${FINC_ORIGIN}${lawNewsPath(id, item)}`;
+  },
+
+  parseList(html) {
+    const data = nuxtData(html);
+    // /news 的列表在 resList（urltag），/data 分類頁的文章在 dataList（newsUrltag、date_at）
+    const isNews = data["resListzh-TW"] !== undefined;
+    const list = isNews ? nuxtKey(data, "resList") : nuxtKey(data, "dataList");
+    const items: ListItem[] = [];
+    let external = 0;
+    for (const n of asArr(required(Array.isArray(list.data) ? list.data : null, isNews ? "resList" : "dataList"))) {
+      const tag = txt(isNews ? n.urltag : n.newsUrltag);
+      if (!/^[A-Za-z0-9]{6,20}$/.test(tag) || txt(n.url)) {
+        external++;
+        continue;
+      }
+      const head = [txt(n.sub_title), txt(n.title)].filter(Boolean).join("｜");
+      const date = taiwanDate(txt(isNews ? n.post_date : n.date_at).slice(0, 10));
+      items.push({ id: `finc${tag}`, title: clean(head), date, path: `/news/${tag}` });
+    }
+    return { items, external, totalPages: 1 };
+  },
+
+  parseDetail(html) {
+    const d = asObj(nuxtKey(nuxtData(html), "resData").data);
+    const title = clean(required(txt(d.title), "news title"));
+    const sub = txt(d.sub_title);
+    const bodyHtml = (sub ? `<p>${escapeHtml(sub)}</p>` : "") + lawBlocks(d.content, d.files);
+    const files = dom(bodyHtml).querySelectorAll("a[href]").filter((a) => FILE_EXT.test(a.getAttribute("href") ?? "") || (a.getAttribute("href") ?? "").includes("/storage/"));
+    return { title, date: taiwanDate(txt(d.post_date)), bodyHtml, attachments: collectFiles(files, `${FINC_ORIGIN}/`, (a) => a.text) };
+  },
+};
+
+/**
+ * 財政學系內容頁：/target/<代碼>（系所介紹）、/teacher?cate=（師資名單）、/page/<代碼>（自訂頁）、
+ * /data/<類型>?cate=（招生、學生園地、系友、法規等分類：分類內容＋該分類的文章清單）。
+ */
+export function parseFincPage(html: string, path: string, cate: string | undefined): { title: string; bodyHtml: string } {
+  const data = nuxtData(html);
+  if (Object.keys(data).some((k) => k.startsWith("customData"))) return parseLawPage(html, path, cate);
+  if (path.startsWith("/target/")) {
+    const d = asObj(required(nuxtKey(data, "resData").data as Obj | undefined ?? null, "resData"));
+    return { title: clean(required(txt(d.title), "page title")), bodyHtml: lawBlocks(d.content, d.files) };
+  }
+  if (path === "/teacher") {
+    const people = asArr(required(nuxtKey(data, "resList").data as unknown[] | undefined ?? null, "resList"));
+    const cats = asArr(nuxtKey(data, "resCategory").data);
+    const name = txt(cats.find((c) => String(c.id) === cate)?.name) || txt(people[0]?.categoryName) || "系所成員";
+    const rows = people.map((m) => lawPerson(m) + (txt(m.duties) ? `<p>經歷：${escapeHtml(txt(m.duties))}</p>` : ""));
+    return { title: name, bodyHtml: required(rows.join("") || null, "members") };
+  }
+  const cats = asArr(nuxtKey(data, "dataCategory").data);
+  const typeName = txt(asObj(nuxtKey(data, "dataType").data).name);
+  const chosen = cate ? cats.filter((c) => String(c.id) === cate) : cats;
+  const blocks = (chosen.length ? chosen : cats).map((c) => `<h2>${escapeHtml(txt(c.name))}</h2>${lawBlocks(c.content, c.files)}`);
+  const articles = asArr(nuxtKey(data, "dataList").data)
+    .filter((n) => !cate || txt(n.categoryName) === txt(chosen[0]?.name))
+    .map((n) => {
+      const head = [txt(n.sub_title), txt(n.title)].filter(Boolean).join("｜");
+      const tag = txt(n.newsUrltag);
+      const href = txt(n.url) || (/^[A-Za-z0-9]{6,20}$/.test(tag) ? `${FINC_ORIGIN}/news/${tag}` : "");
+      const date = taiwanDate(txt(n.date_at).slice(0, 10));
+      return `<li>${href ? `<a href="${escapeHtml(href)}">${escapeHtml(head)}</a>` : escapeHtml(head)}${date ? `（${date}）` : ""}</li>`;
+    });
+  const name = cate ? txt(chosen[0]?.name) : "";
+  const title = name && name !== typeName ? `${typeName ? `${typeName}：` : ""}${name}` : typeName;
+  return {
+    title: clean(required(title || null, "category name")),
+    bodyHtml: blocks.join("\n") + (articles.length ? `<h2>相關文章</h2><ul>${articles.join("")}</ul>` : ""),
+  };
+}
+
+// ── 公共行政暨政策學系 pa.ntpu.edu.tw（October CMS 自製版型；2026-12-14 加入）──────────────────────────
+// 文章編號全站共用：同一篇可能同時出現在最新消息與系友會等列表，以編號去重。內文頁有五種網址，
+// 由列表提供（ListItem.path，含查詢參數），請求時拆成路徑與參數。
+
+const PA_ORIGIN = "https://pa.ntpu.edu.tw";
+
+/**
+ * 公告列表（各自翻頁）：最新消息五類、各學制專區、招生文章、系友會、英荃基金會。
+ * 2026-12-14 全部翻完約 150 頁、521 篇；學制專區的訊息公告多半是最新消息的轉貼，但各頁都散有只出現在專區的公告，
+ * 所以仍全部翻完（只翻前幾頁會把後面頁的公告誤判為下架）。
+ */
+export const PA_LISTS: { path: string; query: Record<string, string> }[] = [
+  ...[2, 8, 9, 10, 3].map((c) => ({ path: "/news", query: { category_id: String(c) } })),
+  ...([["/bachelor", [6, 14, 15, 17]], ["/extbachelor", [7, 71, 21]], ["/master", [38, 39, 40]], ["/insmaster", [28, 29]], ["/doctor", [30, 31, 32]]] as const)
+    .flatMap(([path, cats]) => cats.map((c) => ({ path, query: { category_id: String(c) } }))),
+  ...([["bachelor_adm", [35, 36, 43]], ["extbachelor_adm", [69, 44, 45]], ["master_adm", [46, 47, 70]], ["insmaster_adm", [""]], ["doctor_adm", [48, 49]]] as const)
+    .flatMap(([type, cats]) => cats.map((c) => ({ path: "/article-list", query: { type, category_id: String(c) } }))),
+  ...[50, 51].map((c) => ({ path: "/friend-articles", query: { category_id: String(c) } })),
+  ...[54, 55, 56].map((c) => ({ path: "/foundation-articles", query: { category_id: String(c) } })),
+  // 英文版各學制的 Requirements, Procedures & Forms（bachelor 78、master 79、doctor 80）目前是空的，不收
+];
+
+/** 內文頁：news_detail?id=、student_detail?type=&category_id=&id=、admission_detail?type=&id=、friend-detail?id=、foundation-detail?id=。 */
+export const PA_DETAIL_PATHS = ["/news_detail", "/student_detail", "/admission_detail", "/friend-detail", "/foundation-detail"];
+const PA_DETAIL = /^https:\/\/pa\.ntpu\.edu\.tw(\/(?:news_detail|student_detail|admission_detail|friend-detail|foundation-detail))\?([^#"]+)$/;
+
+function paSplit(id: string, item?: ListItem): { path: string; query: Record<string, string> } {
+  const m = /^([^?]+)\?(.+)$/.exec(item?.path ?? "");
+  if (!m || !PA_DETAIL_PATHS.includes(m[1]!)) throw new IngestionError("INTERNAL_ERROR", `pa detail path unknown: ${id}`);
+  return { path: m[1]!, query: Object.fromEntries(new URLSearchParams(m[2]!)) };
+}
+
+export const paSite: HtmlSite = {
+  origin: PA_ORIGIN,
+  listPath: "/news",
+  detailPath: "/news_detail",
+  listCount: PA_LISTS.length,
+
+  listRequest(page, list = 0) {
+    const { path, query: base } = PA_LISTS[list] ?? PA_LISTS[0]!;
+    const query = page > 1 ? { ...base, page: String(page) } : { ...base };
+    return { target: `${path}?${new URLSearchParams(query)}`, path, method: "GET", query };
+  },
+
+  detailRequest(id, item) {
+    const { path, query } = paSplit(id, item);
+    return { target: `${path}?${new URLSearchParams(query)}`, path, method: "GET", query };
+  },
+
+  detailUrl(id, item) {
+    const { path, query } = paSplit(id, item);
+    return `${PA_ORIGIN}${path}?${new URLSearchParams(query)}`;
+  },
+
+  parseList(html) {
+    const root = dom(html);
+    const box = required(root.querySelector("div.content-box"), "div.content-box");
+    const items: ListItem[] = [];
+    const seen = new Set<string>();
+    // 只收本站內文頁的連結；列表上的外部連結（Google 表單、PDF）不是公告
+    for (const a of box.querySelectorAll("a[href]")) {
+      const href = (a.getAttribute("href") ?? "").replace(/&amp;/g, "&");
+      const m = PA_DETAIL.exec(href);
+      if (!m) continue;
+      const query = new URLSearchParams(m[2]!);
+      const num = query.get("id") ?? "";
+      if (!/^\d{1,7}$/.test(num) || seen.has(num)) continue;
+      seen.add(num);
+      const title = clean(a.querySelector(".tab-tit")?.text ?? a.text);
+      const date = /\d{4}-\d{2}-\d{2}/.exec(a.querySelector(".tab-date")?.text ?? a.parentNode?.text ?? "")?.[0] ?? "";
+      items.push({ id: `pa${num.padStart(7, "0")}`, title, date, path: `${m[1]}?${query}` });
+    }
+    const pages = [...html.matchAll(/[?&](?:amp;)?page=(\d{1,3})\b/g)].map((m) => Number(m[1]));
+    return { items, external: 0, totalPages: Math.max(1, ...pages) };
+  },
+
+  parseDetail(html) {
+    const left = required(dom(html).querySelector("div.content-left"), "div.content-left");
+    const title = clean(left.querySelector("h2")?.text);
+    const date = /\d{4}-\d{2}-\d{2}/.exec(left.querySelector("div.tab-date")?.text ?? "")?.[0] ?? "";
+    for (const el of left.querySelectorAll("h2, div.tab-date, script, style")) el.remove();
+    const bodyHtml = left.innerHTML;
+    const files = left.querySelectorAll("a[href]").filter((a) => FILE_EXT.test(a.getAttribute("href") ?? "") || (a.getAttribute("href") ?? "").includes("/storage/"));
+    return { title, date, bodyHtml, attachments: collectFiles(files, `${PA_ORIGIN}/`, (a) => a.text) };
+  },
+};
+
+/**
+ * 公行系內容頁：固定介紹頁（div.content-left）、師資分類、法規與檔案下載清單（div.content-box，去掉麵包屑與分類選單）。
+ * 標題用麵包屑去掉「首頁」後的各段（例如「碩士班：課程地圖」「系所介紹：教育目標」）：
+ * 各學制都有同名頁面（課程地圖、相關法規），只取最後一段會分不出學制。
+ */
+export function parsePaPage(html: string): { title: string; bodyHtml: string } {
+  const root = dom(html);
+  const box = required(root.querySelector("div.content-box"), "div.content-box");
+  const crumbs = root.querySelectorAll("ol.breadcrumb li").map((li) => clean(li.text).replace(/[\u2800\s]+$/u, "")).filter((t) => t && t !== "首頁" && t !== "Home");
+  const parts = crumbs.filter((t, i) => crumbs.indexOf(t) === i);
+  const head = clean(box.querySelector("h2")?.text);
+  const body = box.querySelector("div.content-left") ?? box;
+  for (const el of body.querySelectorAll("nav, div.content-menu, ul.pagination, div.pagination, script, style")) el.remove();
+  if (body === box) box.querySelector("h2")?.remove();
+  const title = parts.length ? parts.slice(-2).join("：") : head;
+  return { title: required(title || null, "page title"), bodyHtml: body.innerHTML };
+}
+
+// ── 不動產與城鄉環境學系 www.rebe.ntpu.edu.tw（JSP，與語言中心、GMBA 同廠商的另一種版型；2026-12-14 加入）──
+// 列表 <區>/<區>.jsp?dm_id=&npage=（GET 翻頁，div.newsList 或文字清單），內文 <區>_in.jsp?np_no=／np_id=／cp_no=，
+// 標題 div.right_title、內文 section.text_area（沒有時用 div.right_contentBg）。
+
+const REBE_ORIGIN = "https://www.rebe.ntpu.edu.tw";
+const REBE_AREAS = ["news", "student", "study", "alumns", "research"] as const;
+
+/** 公告與各專區的列表（dm_id）。 */
+export const REBE_LISTS: { path: string; dm: string }[] = [
+  ...["DM1735034035081", "DM1734086302258", "DM1734086291532", "DM1734086283426", "DM1734086274666", "DM1734086261275", "DM1734079834645", "DM1644562594037"]
+    .map((dm) => ({ path: "/web/news/news.jsp", dm })),
+  ...["DM1734491279410", "DM1734088076273", "DM1734088089387", "DM1734088067380", "DM1733900625381"].map((dm) => ({ path: "/web/student/student.jsp", dm })),
+  ...["DM1734089535610", "DM1734089511098", "DM1734089480113", "DM1734089384976", "DM1741333137166", "DM1734089341465", "DM1733907412741"]
+    .map((dm) => ({ path: "/web/study/study.jsp", dm })),
+  ...["DM1695279734405", "DM1644564513717", "DM1657699140092", "DM1652672886723", "DM1695283925281"].map((dm) => ({ path: "/web/research/research.jsp", dm })),
+];
+export const REBE_DETAIL_PATHS = REBE_AREAS.map((a) => `/web/${a}/${a}_in.jsp`);
+const REBE_DETAIL = /^(?:\.\.\/(news|student|study|alumns|research)\/)?(news|student|study|alumns|research)_in\.jsp\?([^#"]+)$/;
+const REBE_KEY = /^(?:NP|CP)\d{10,16}$/;
+
+function rebeSplit(id: string, item?: ListItem): { path: string; query: Record<string, string> } {
+  const m = /^([^?]+)\?(.+)$/.exec(item?.path ?? "");
+  if (!m || !REBE_DETAIL_PATHS.includes(m[1]!)) throw new IngestionError("INTERNAL_ERROR", `rebe detail path unknown: ${id}`);
+  return { path: m[1]!, query: Object.fromEntries(new URLSearchParams(m[2]!)) };
+}
+
+/** 不動產系頁面：標題 div.right_title，內文 section.text_area（清單頁用 div.right_contentBg）。 */
+export function parseRebePage(html: string): { title: string; bodyHtml: string } {
+  const root = dom(html);
+  // 期刊頁的標題區塊被註解掉：改用麵包屑最後一段
+  const crumb = root.querySelectorAll("div.crumb_area a, div.crumb_area span").map((e) => clean(e.text)).filter((t) => t && !/^(home|navigate_next)$/.test(t));
+  const title = clean(root.querySelector("div.right_title")?.text) || required(crumb.at(-1) ?? null, "div.right_title");
+  const body = required(root.querySelector("section.text_area") ?? root.querySelector("div.right_contentBg"), "div.right_contentBg");
+  for (const el of body.querySelectorAll("script, style, form, div.btn_area, div.number_pageArea")) el.remove();
+  return { title, bodyHtml: body.innerHTML };
+}
+
+export const rebeSite: HtmlSite = {
+  origin: REBE_ORIGIN,
+  listPath: "/web/news/news.jsp",
+  detailPath: "/web/news/news_in.jsp",
+  listCount: REBE_LISTS.length,
+
+  listRequest(page, list = 0) {
+    const { path, dm } = REBE_LISTS[list] ?? REBE_LISTS[0]!;
+    const query: Record<string, string> = page > 1 ? { dm_id: dm, npage: String(page) } : { dm_id: dm };
+    return { target: `${path}?${new URLSearchParams(query)}`, path, method: "GET", query };
+  },
+
+  detailRequest(id, item) {
+    const { path, query } = rebeSplit(id, item);
+    return { target: `${path}?${new URLSearchParams(query)}`, path, method: "GET", query };
+  },
+
+  detailUrl(id, item) {
+    const { path, query } = rebeSplit(id, item);
+    return `${REBE_ORIGIN}${path}?${new URLSearchParams(query)}`;
+  },
+
+  parseList(html) {
+    const root = dom(html);
+    const right = required(root.querySelector("div.right_contentBg"), "div.right_contentBg");
+    const items: ListItem[] = [];
+    const seen = new Set<string>();
+    for (const a of right.querySelectorAll("a[href]")) {
+      const m = REBE_DETAIL.exec((a.getAttribute("href") ?? "").replace(/&amp;/g, "&"));
+      if (!m || (m[1] && m[1] !== m[2])) continue;
+      const area = m[2]!;
+      const query = new URLSearchParams(m[3]!);
+      const key = query.get("np_no") ?? query.get("np_id") ?? query.get("cp_no") ?? "";
+      if (!REBE_KEY.test(key) || seen.has(key)) continue;
+      seen.add(key);
+      const card = a.querySelector("div.newsListIn") ?? a.parentNode;
+      const title = clean(a.querySelector("div.news_tit")?.text ?? card?.querySelector("div.news_tit, h3, h4")?.text ?? a.text);
+      const raw = /(\d{4})[./-](\d{2})[./-](\d{2})/.exec(card?.text ?? "");
+      items.push({ id: `rebe${key}`, title, date: raw ? `${raw[1]}-${raw[2]}-${raw[3]}` : "", path: `/web/${area}/${area}_in.jsp?${query}` });
+    }
+    const pages = [...html.matchAll(/goselectedpage\((\d{1,3})\)/g)].map((m) => Number(m[1]));
+    return { items, external: 0, totalPages: Math.max(1, ...pages) };
+  },
+
+  parseDetail(html) {
+    const { title, bodyHtml } = parseRebePage(html);
+    const files = dom(bodyHtml).querySelectorAll("a[href]").filter((a) => FILE_EXT.test(a.getAttribute("href") ?? "") || (a.getAttribute("href") ?? "").includes("/uploads/"));
+    return { title, date: "", bodyHtml, attachments: collectFiles(files, `${REBE_ORIGIN}/web/news/`, (a) => a.text) };
+  },
+};
+
+// ── WordPress REST API（都市計劃研究所、自然資源與環境管理研究所；2026-12-14 加入）──────────────────
+// 兩站都是 WordPress，以 /index.php?rest_route=/wp/v2/... 讀 JSON（自然資源所沒有 /wp-json 改寫規則；抓取範圍只限 /index.php，
+// 不開放整個網站路徑）。
+// 文章列表用 offset 每次 100 篇（page 超過最後一頁會回 400，offset 超過只回空陣列），內文另抓單篇。
+// 官方連結用 /?p=<編號>（WordPress 會轉到文章網址）。
+
+export const WP_PER_PAGE = 100;
+export const WP_PATH = "/index.php";
+
+interface WpItem {
+  id?: number;
+  date?: string;
+  modified_gmt?: string;
+  link?: string;
+  title?: { rendered?: string };
+  content?: { rendered?: string };
+}
+
+function wpJson(text: string, what: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new IngestionError("PARSER_DRIFT", `page structure changed: ${what} is not JSON`);
+  }
+}
+
+/** 文章或頁面的內文：去掉版面編輯器夾帶的 style／script。 */
+function wpBody(rendered: string): string {
+  const root = dom(rendered);
+  for (const el of root.querySelectorAll("style, script, noscript")) el.remove();
+  return root.innerHTML;
+}
+
+const wpTitle = (item: WpItem): string => clean(htmlToText(item.title?.rendered ?? ""));
+
+export function wpSite(origin: string, prefix: string): HtmlSite {
+  return {
+    origin,
+    listPath: WP_PATH,
+    detailPath: WP_PATH,
+    listRequest(page) {
+      const query = {
+        rest_route: "/wp/v2/posts",
+        per_page: String(WP_PER_PAGE),
+        offset: String((page - 1) * WP_PER_PAGE),
+        _fields: "id,date,title",
+      };
+      return { target: `${WP_PATH}?${new URLSearchParams(query)}`, path: WP_PATH, method: "GET", query };
+    },
+    detailRequest(id) {
+      const query = { rest_route: `/wp/v2/posts/${wpPostId(prefix, id)}`, _fields: "id,date,title,content,link" };
+      return { target: `${WP_PATH}?${new URLSearchParams(query)}`, path: WP_PATH, method: "GET", query };
+    },
+    detailUrl(id) {
+      return `${origin}/?p=${wpPostId(prefix, id)}`;
+    },
+    parseList(text, page = 1) {
+      const rows = wpJson(text, "post list");
+      if (!Array.isArray(rows)) throw new IngestionError("PARSER_DRIFT", "page structure changed: post list is not an array");
+      const items: ListItem[] = (rows as WpItem[])
+        .filter((r) => Number.isInteger(r.id))
+        .map((r) => ({ id: `${prefix}${String(r.id).padStart(7, "0")}`, title: wpTitle(r), date: (r.date ?? "").slice(0, 10) }));
+      // 滿 100 篇就再讀下一批；不足表示已到最後
+      return { items, external: 0, totalPages: rows.length === WP_PER_PAGE ? page + 1 : page };
+    },
+    parseDetail(text) {
+      const r = wpJson(text, "post") as WpItem;
+      const bodyHtml = wpBody(r.content?.rendered ?? "");
+      const files = dom(bodyHtml).querySelectorAll("a[href]").filter((a) => FILE_EXT.test(a.getAttribute("href") ?? ""));
+      return { title: wpTitle(r), date: (r.date ?? "").slice(0, 10), bodyHtml, attachments: collectFiles(files, `${origin}/`, (a) => a.text) };
+    },
+  };
+}
+
+function wpPostId(prefix: string, id: string): number {
+  const n = Number(id.slice(prefix.length));
+  if (!id.startsWith(prefix) || !Number.isInteger(n) || n <= 0) throw new IngestionError("INTERNAL_ERROR", `wp post id unknown: ${id}`);
+  return n;
+}
+
+/** WordPress 頁面（/index.php?rest_route=/wp/v2/pages/<編號>）：官方連結與修改時間取自 JSON。 */
+export function parseWpPage(text: string): { title: string; bodyHtml: string; url?: string; updatedAt?: string } {
+  const r = wpJson(text, "page") as WpItem;
+  const link = r.link ?? "";
+  const modified = r.modified_gmt ? `${r.modified_gmt}Z` : "";
+  return {
+    title: required(wpTitle(r) || null, "page title"),
+    bodyHtml: wpBody(r.content?.rendered ?? ""),
+    ...(/^https:\/\/[a-z]+\.ntpu\.edu\.tw\//.test(link) ? { url: link } : {}),
+    ...(!Number.isNaN(Date.parse(modified)) ? { updatedAt: new Date(modified).toISOString() } : {}),
+  };
+}
+
+
 // ── 財務金融英語碩士學位學程 GMBA www.gmba.ntpu.edu.tw（JSP，與語言中心同一家廠商、版型不同；2026-11-03 加入）──
 // 列表 news.jsp?npage=（每頁 12 則）只顯示月、日；內文頁 news_in.jsp?np_id=NP + 建立時間（毫秒），日期取自編號。
 
@@ -1271,6 +1666,11 @@ export const HTML_SITES = {
   "gmba-jsp": gmbaSite,
   "soc-nuxt": sociologySite,
   "law-nuxt": lawSite,
+  "finc-nuxt": fincSite,
+  "pa-october": paSite,
+  "rebe-jsp": rebeSite,
+  "up-wp": wpSite("https://urbanplanning.ntpu.edu.tw", "up"),
+  "inrm-wp": wpSite("https://inrm.ntpu.edu.tw", "inrm"),
   "sw-module": moduleCmsSite({ origin: "https://www.sw.ntpu.edu.tw", newsLists: [5, 6, 7, 5430], idPrefix: "sw" }),
   "crm-module": moduleCmsSite({ origin: "https://crm.ntpu.edu.tw", newsLists: [95, 78, 79], idPrefix: "crm" }),
   "econ-rpage": rpageSite({ origin: "https://econ.ntpu.edu.tw", siteNo: "1001", listCategory: 32, idPrefix: "econ" }),

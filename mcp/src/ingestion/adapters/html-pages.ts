@@ -23,6 +23,10 @@ import {
   parseRpagePage,
   parseSociologyPage,
   parseLawPage,
+  parseFincPage,
+  parsePaPage,
+  parseRebePage,
+  parseWpPage,
   parseRpageTab,
   type RpageTab,
 } from "./html-sites";
@@ -226,7 +230,7 @@ function libraryListStep(source: SourceDefinition, svc: string, page: number, ca
   };
 }
 
-type SinglePageSite = "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law";
+type SinglePageSite = "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp";
 
 /** 企業永續發展研究中心的組織成員頁：資料在 data.json，官方連結指向顯示它的頁面。 */
 const CCS_DATA_PATH = "/backend/data.json";
@@ -234,7 +238,7 @@ const CCS_TEAM_PAGE = "/pages/about/organization.html";
 
 const SINGLE_PAGE_PARSERS: Record<
   SinglePageSite,
-  (html: string, path: string, query?: Record<string, string>) => { title: string; bodyHtml: string }
+  (html: string, path: string, query?: Record<string, string>) => { title: string; bodyHtml: string; url?: string; updatedAt?: string }
 > = {
   lc: parseLcPage,
   gmba: parseGmbaPage,
@@ -242,6 +246,10 @@ const SINGLE_PAGE_PARSERS: Record<
   ccs: (text, path) => (path === CCS_DATA_PATH ? parseCcsTeam(text) : parseCcsPage(text)),
   sociology: (text, _path, query) => parseSociologyPage(text, query?.cate),
   law: (text, path, query) => parseLawPage(text, path, query?.cate),
+  finc: (text, path, query) => parseFincPage(text, path, query?.cate),
+  pa: (text) => parsePaPage(text),
+  rebe: (text) => parseRebePage(text),
+  wp: (text) => parseWpPage(text),
 };
 
 /** 一頁一筆的內容頁：編號 <site>p + 路徑與參數去掉符號後的雜湊（語言中心沿用 lcp）。 */
@@ -264,16 +272,18 @@ function singlePageStep(
       const parsed = SINGLE_PAGE_PARSERS[site](decodeUtf8(bytes), page.path, page.query);
       const body = htmlToText(parsed.bodyHtml);
       if (body.length < MIN_CHARS) return { parsed: 1, records: [], rejected: [], skipped: 1, listComplete: last };
+      // WordPress 頁面從 API 讀取：官方連結與修改時間由解析結果提供（路徑解碼成中文，避免超過長度上限）
+      const official = parsed.url ? new URL(parsed.url) : null;
       const result = PageSchema.safeParse({
         id,
         unit: source.sourceUnit,
-        path: shown,
+        path: official ? decodeURIComponent(official.pathname) + official.search : shown,
         title: page.title ?? parsed.title,
-        // 這些網站沒有公開修改時間：留空，不以抓取時間冒充（老師建議 四-2）
-        updatedAt: "",
+        // 其他網站沒有公開修改時間：留空，不以抓取時間冒充（老師建議 四-2）
+        updatedAt: parsed.updatedAt ?? "",
         bodyText: body,
-        links: linksOf(parsed.bodyHtml, `${source.origin}${page.path}`),
-        sourceUrl: `${source.origin}${shown}`,
+        links: linksOf(parsed.bodyHtml, official ? official.href : `${source.origin}${page.path}`),
+        sourceUrl: official ? official.href : `${source.origin}${shown}`,
       });
       if (!result.success) {
         return { parsed: 1, records: [], rejected: [{ id, reason: safeMessage(result.error).slice(0, 200), countsTowardDrift: true }], skipped: 0, listComplete: last };
@@ -405,7 +415,7 @@ export const htmlPagesAdapter: Adapter = {
   start(source) {
     const cfg = source.adapter;
     if (cfg.kind !== "html-pages") throw new IngestionError("INTERNAL_ERROR", "wrong adapter");
-    if (cfg.site === "lc" || cfg.site === "gmba" || cfg.site === "ebrc" || cfg.site === "ccs" || cfg.site === "sociology" || cfg.site === "law") {
+    if (cfg.site === "lc" || cfg.site === "gmba" || cfg.site === "ebrc" || cfg.site === "ccs" || cfg.site === "sociology" || cfg.site === "law" || cfg.site === "finc" || cfg.site === "pa" || cfg.site === "rebe" || cfg.site === "wp") {
       const site = cfg.site;
       if (cfg.pages.length === 0 || cfg.pages.length > 60 || !cfg.pages.every((p) => source.entrypoints.includes(p.path))) {
         throw new IngestionError("URL_NOT_ALLOWED", `invalid ${site} pages for ${source.id}`);

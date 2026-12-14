@@ -41,6 +41,8 @@ DEPT_TO_MCP_UNIT = {
     "econ": "econ",  # 經濟學系（econ.ntpu.edu.tw）
     "soc": "sociology", "sw": "sw", "crm": "crm",  # 社會學系、社會工作學系、犯罪學研究所
     "colaw": "law", "law": "lawdept",  # 法律學院（new.ntpu.edu.tw/law）、法律學系（www.law.ntpu.edu.tw）
+    # 公共事務學院（new.ntpu.edu.tw/public-affairs）與所屬系所
+    "copa": "public-affairs", "pa": "pa", "finc": "finc", "rebe": "rebe", "up": "up", "inrm": "inrm",
 }
 
 
@@ -90,6 +92,12 @@ DEPT_TO_MCP_RECORD_UNITS = {
     "crm": (None, None),
     "colaw": (None, None),
     "law": (None, None),
+    "copa": (None, None),
+    "pa": (None, None),
+    "finc": (None, None),
+    "rebe": (None, None),
+    "up": (None, None),
+    "inrm": (None, None),
 }
 
 
@@ -136,6 +144,7 @@ DEPT_TO_MCP_PAGE_UNIT = {
     "econ": "econ",
     "soc": "sociology", "sw": "sw", "crm": "crm",
     "colaw": "law", "law": "lawdept",
+    "copa": "public-affairs", "pa": "pa", "finc": "finc", "rebe": "rebe", "up": "up", "inrm": "inrm",
 }
 
 

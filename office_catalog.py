@@ -77,6 +77,25 @@ MCP_ONLY_OFFICES = {
             ("法律學系", "法律系", "北大法律", "法律系主任", "法律系老師", "法律系教授", "法律系師資", "法律系招生", "法律系公告",
              "法律系課程", "法律系助教", "公法中心", "民事法研究中心", "刑事法中心", "財經法研究中心", "勞動法研究中心", "國際法中心",
              "基礎法學中心", "法學大樓")),
+    # 2026-12-14 加入（使用者指定）：公共事務學院（new.ntpu.edu.tw/public-affairs，含民意與選舉研究中心）與所屬系所
+    "copa": ("公共事務學院", "College of Public Affairs",
+             ("公共事務學院", "公事院", "北大公共事務學院", "公共事務學院院長", "公共事務學院辦公室", "公共事務學院公告",
+              "民意與選舉研究中心", "民意與選舉中心")),
+    "pa": ("公共行政暨政策學系", "Department of Public Administration and Policy",
+           ("公共行政暨政策學系", "公共行政暨政策", "公行系", "北大公行", "公行系主任", "公行系老師", "公行系教授", "公行系師資",
+            "公行系招生", "公行系公告", "公行系課程", "公行系系友", "英荃學術基金會", "英荃獎學金", "行政暨政策學報")),
+    "finc": ("財政學系", "Department of Public Finance",
+             ("財政學系", "財政系", "北大財政", "財政系主任", "財政系老師", "財政系教授", "財政系師資", "財政系招生", "財政系公告",
+              "財政系課程", "財政系系友", "還願勵學獎學金")),
+    "rebe": ("不動產與城鄉環境學系", "Department of Real Estate and Built Environment",
+             ("不動產與城鄉環境學系", "不動產與城鄉環境", "不動系", "不動產系", "不動產系主任", "不動產系老師", "不動產系師資",
+              "不動產系招生", "不動產系公告", "不動產系課程", "台灣土地研究", "臺灣土地研究", "厝客松")),
+    "up": ("都市計劃研究所", "Graduate Institute of Urban Planning",
+           ("都市計劃研究所", "都市計畫研究所", "都計所", "都研所", "都計所所長", "都計所老師", "都計所師資", "都計所招生",
+            "都計所公告", "都計所課程", "曼徹斯特大學雙碩士")),
+    "inrm": ("自然資源與環境管理研究所", "Graduate Institute of Natural Resource Management",
+             ("自然資源與環境管理研究所", "自然資源與環境管理", "自然資源所", "資源管理研究所", "資環所", "自然資源所所長",
+              "自然資源所老師", "自然資源所師資", "自然資源所招生", "自然資源所公告")),
     "ccs": ("企業永續發展研究中心", "Center for Corporate Sustainability",
             ("企業永續發展研究中心", "企業永續發展中心", "企業永續中心", "seed評鑑", "seed 評鑑", "臺灣永續投資調查", "台灣永續投資調查")),
 }
@@ -86,7 +105,8 @@ MCP_ONLY_OFFICE_NAMES = {code: spec[0] for code, spec in MCP_ONLY_OFFICES.items(
 OFFICE_PARENTS = {"mis": "cob", "dba": "cob", "coop": "cob", "acc": "cob", "stat": "cob", "lsm": "cob", "giib": "cob", "dma": "cob",
                   "iemba": "cob", "gmba": "cob", "fintech": "cob", "ebrc": "cob", "ccs": "cob",
                   "econ": "coss", "soc": "coss", "sw": "coss", "crm": "coss",
-                  "law": "colaw"}
+                  "law": "colaw",
+                  "pa": "copa", "finc": "copa", "rebe": "copa", "up": "copa", "inrm": "copa"}
 
 # Offices whose retrieval also covers other offices' FAQ.  A question about
 # the vice presidents without naming one routes to 校長室, so 校長室 searches

@@ -211,6 +211,34 @@
       "phone": "三峽 02-8674-1111 #67668（學士班）、#67667（碩博士班）；民生 02-2502-4654 #18311（進修學士班）",
       "source": "https://www.law.ntpu.edu.tw/page/JMhSQ99SUN7i",
       "members": "https://www.law.ntpu.edu.tw/page/JMhSQ99SUN7i"
+    },
+    "copa": {
+      "phone": "02-8674-1111 #67491、#67493",
+      "source": "https://new.ntpu.edu.tw/public-affairs"
+    },
+    "pa": {
+      "phone": "三峽 (02)8671-1006、02-8674-1111 #67465、#67447、#67466；臺北 (02)2505-4803、02-2502-4654 #18342、#18343（進修學士班、碩士在職專班）",
+      "source": "https://pa.ntpu.edu.tw/zh-tw/instruction/contact",
+      "members": "https://pa.ntpu.edu.tw/teacher?category_id=1"
+    },
+    "finc": {
+      "phone": "三峽 02-8674-1111 #67384、#67379（學士班、碩士班）；民生 02-8674-1111 #67383（進修學士班）",
+      "source": "https://finc.ntpu.edu.tw/",
+      "members": "https://finc.ntpu.edu.tw/teacher?cate=1"
+    },
+    "rebe": {
+      "phone": "三峽 02-8674-1111 #67414；臺北 02-2502-4654 #18146",
+      "source": "https://www.rebe.ntpu.edu.tw/home.jsp?lang=tw",
+      "members": "https://www.rebe.ntpu.edu.tw/web/about/mentor.jsp"
+    },
+    "up": {
+      "phone": "02-8674-1111 #67364",
+      "source": "https://urbanplanning.ntpu.edu.tw/"
+    },
+    "inrm": {
+      "phone": "(02)2674-8189 轉 67340（行政助理）",
+      "source": "https://inrm.ntpu.edu.tw/?page_id=76",
+      "members": "https://inrm.ntpu.edu.tw/?page_id=74"
     }
   }
 }
