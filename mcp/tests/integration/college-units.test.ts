@@ -215,6 +215,35 @@ describe("College of Public Affairs units added 2026-12-14", () => {
   });
 });
 
+describe("College of EECS departments added 2026-12-15", () => {
+  it("CSIE reads every category list on one page, merges duplicates, and keeps faculty pages whose index bar is unclosed", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["csie-announcements", "csie-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    const got = rows("csie");
+    const news = got.filter((r) => r.entity_type === "announcement");
+    expect(news.map((r) => r.stable_key)).toEqual(["csie:csie0002302", "csie:csie0002305", "csie:csie0002306", "csie:csie0002307", "csie:csie0002354"]);
+    const first = news.find((r) => r.stable_key === "csie:csie0002354")!;
+    expect(first.title).toBe("資工系公告 2354");
+    expect(first.source_url).toBe("https://www.csie.ntpu.edu.tw/pages_detail/2354");
+    expect(JSON.parse(first.payload_json).attachments.map((a: { url: string }) => a.url)).toEqual(["https://www.csie.ntpu.edu.tw/uploads/file/a.pdf"]);
+    const faculty = got.find((r) => r.source_url === "https://www.csie.ntpu.edu.tw/pages/1")!;
+    expect(faculty.title).toBe("師資簡介：專任教授");
+    expect(JSON.parse(faculty.payload_json).bodyText).toContain("姓名：王資工 教授");
+    expect(got.find((r) => r.source_url === "https://www.csie.ntpu.edu.tw/pages_detail/2286")!.title).toBe("修業辦法：資工系公告 2286");
+  });
+
+  it("communication engineering stops paging at the first empty page and titles pages from the configured menu name", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["ce-announcements", "ce-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    const got = rows("ce");
+    expect(got.filter((r) => r.entity_type === "announcement").map((r) => r.stable_key)).toEqual(["ce:ce0000011", "ce:ce0000012", "ce:ce0000021", "ce:ce0000031"]);
+    const post = got.find((r) => r.stable_key === "ce:ce0000011")!;
+    expect(post.source_url).toBe("https://www.ce.ntpu.edu.tw/mods/basic/post.php?id=11");
+    expect(JSON.parse(post.payload_json).attachments.map((a: { url: string }) => a.url)).toEqual(["https://www.ce.ntpu.edu.tw/files/rule.pdf"]);
+    expect(got.find((r) => r.source_url === "https://www.ce.ntpu.edu.tw/mods/basic/content_left.php?left=10")!.title).toBe("榮譽榜");
+  });
+});
+
 describe("html news: one unparseable detail page", () => {
   it("is quarantined instead of failing the run, and is not re-fetched on the next run", async () => {
     const sites = new FakeSites();

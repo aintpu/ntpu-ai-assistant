@@ -1169,6 +1169,163 @@ export function parseWpPage(text: string): { title: string; bodyHtml: string; ur
 }
 
 
+// ── 資訊工程學系 www.csie.ntpu.edu.tw（PHP 自製版型；2026-12-15 加入）──────────────────────────────
+// 列表 /pages/<分類> 一頁列出該分類全部公告（不翻頁），內文 /pages_detail/<編號>；
+// 標題 div.content-box 的 h1（分類）與 h3（篇名），內文 div.content。
+
+const CSIE_ORIGIN = "https://www.csie.ntpu.edu.tw";
+/** 公告分類：系所公告、演講資訊、榮譽捷報、企業徵才。 */
+export const CSIE_LISTS = [7, 5, 2, 6];
+const CSIE_DETAIL = /^(?:https?:)?\/\/www\.csie\.ntpu\.edu\.tw\/pages_detail\/(\d{1,7})$/;
+
+/** h3 只取自己的文字（裡面夾著空的 h4 與分隔線）。 */
+function csieHeading(box: HTMLElement, selector: string): string {
+  const el = box.querySelector(selector);
+  if (!el) return "";
+  for (const child of el.querySelectorAll("h4, div")) child.remove();
+  return clean(el.text);
+}
+
+export const csieSite: HtmlSite = {
+  origin: CSIE_ORIGIN,
+  listPath: "/pages/",
+  detailPath: "/pages_detail/",
+  listCount: CSIE_LISTS.length,
+
+  listRequest(_page, list = 0) {
+    const path = `/pages/${CSIE_LISTS[list] ?? CSIE_LISTS[0]}`;
+    return { target: path, path, method: "GET" };
+  },
+
+  detailRequest(id) {
+    const path = `/pages_detail/${csieNumber(id)}`;
+    return { target: path, path, method: "GET" };
+  },
+
+  detailUrl(id) {
+    return `${CSIE_ORIGIN}/pages_detail/${csieNumber(id)}`;
+  },
+
+  parseList(html) {
+    const box = required(dom(html).querySelector("div.content-box div.content"), "div.content-box");
+    const items: ListItem[] = [];
+    const seen = new Set<string>();
+    for (const a of box.querySelectorAll("div.list a[href]")) {
+      const m = CSIE_DETAIL.exec(a.getAttribute("href") ?? "");
+      if (!m || seen.has(m[1]!)) continue;
+      seen.add(m[1]!);
+      const raw = clean(a.text);
+      const date = /^\[(\d{4}-\d{2}-\d{2})\]/.exec(raw)?.[1] ?? "";
+      items.push({ id: `csie${m[1]!.padStart(7, "0")}`, title: clean(raw.replace(/^\[\d{4}-\d{2}-\d{2}\]/, "")), date });
+    }
+    return { items, external: 0, totalPages: 1 };
+  },
+
+  parseDetail(html) {
+    const { title, bodyHtml } = parseCsiePage(html);
+    const files = dom(bodyHtml).querySelectorAll("a[href]").filter((a) => FILE_EXT.test(a.getAttribute("href") ?? "") || (a.getAttribute("href") ?? "").includes("/uploads/"));
+    return { title: csieHeading(dom(html).querySelector("div.content-box")!, "h3") || title, date: "", bodyHtml, attachments: collectFiles(files, `${CSIE_ORIGIN}/`, (a) => a.text) };
+  },
+};
+
+function csieNumber(id: string): number {
+  const n = Number(id.replace(/^csie/, ""));
+  if (!id.startsWith("csie") || !Number.isInteger(n) || n <= 0) throw new IngestionError("INTERNAL_ERROR", `csie id unknown: ${id}`);
+  return n;
+}
+
+/**
+ * 資工系頁面：內文頁（h1 分類＋h3 篇名，例如「修業辦法：115學年度入學學士班」）、師資頁（h1「師資簡介」＋h2 類別）。
+ */
+export function parseCsiePage(html: string): { title: string; bodyHtml: string } {
+  const box = required(dom(html).querySelector("div.content-box"), "div.content-box");
+  const h1 = clean(box.querySelector("h1")?.text);
+  const h3 = csieHeading(box, "h3");
+  const h2 = clean(box.querySelector("h2")?.text);
+  const name = h3 || h2;
+  const title = name && !name.includes(h1) ? `${h1 ? `${h1}：` : ""}${name}` : name || h1;
+  const body = box.querySelector("div.content") ?? box;
+  // 師資頁的姓名索引（div.linkbar）沒有結束標籤、把整頁名單包在裡面：只移除索引連結本身
+  for (const el of body.querySelectorAll("h1, h3, div.linkbar > a[href^='#'], div.gtx-trans, script, style")) el.remove();
+  return { title: required(title || null, "page title"), bodyHtml: body.innerHTML };
+}
+
+// ── 通訊工程學系 www.ce.ntpu.edu.tw（PHP 自製版型；2026-12-15 加入）────────────────────────────────
+// 列表 /mods/basic/news.php?news=<分類>&page=<頁>（分頁列只顯示前後幾頁，逐頁讀最大頁碼），內文 post.php?id=；
+// 標題 h3.title、內文 div#content。
+
+const CE_ORIGIN = "https://www.ce.ntpu.edu.tw";
+const CE_BASE = "/mods/basic/";
+/** 公告分類：系辦公告、招生快訊、學術活動（課務訊息只有一篇固定說明，當內容頁收）。 */
+export const CE_LISTS = [1, 2, 3];
+
+export const ceSite: HtmlSite = {
+  origin: CE_ORIGIN,
+  listPath: `${CE_BASE}news.php`,
+  detailPath: `${CE_BASE}post.php`,
+  listCount: CE_LISTS.length,
+
+  listRequest(page, list = 0) {
+    const query = { news: String(CE_LISTS[list] ?? CE_LISTS[0]), page: String(page) };
+    const path = `${CE_BASE}news.php`;
+    return { target: `${path}?${new URLSearchParams(query)}`, path, method: "GET", query };
+  },
+
+  detailRequest(id) {
+    const path = `${CE_BASE}post.php`;
+    const query = { id: String(ceNumber(id)) };
+    return { target: `${path}?${new URLSearchParams(query)}`, path, method: "GET", query };
+  },
+
+  detailUrl(id) {
+    return `${CE_ORIGIN}${CE_BASE}post.php?id=${ceNumber(id)}`;
+  },
+
+  parseList(html, page = 1) {
+    const root = dom(html);
+    const body = required(root.querySelector("tbody.tb"), "tbody.tb");
+    const items: ListItem[] = [];
+    for (const row of body.querySelectorAll("tr")) {
+      const a = row.querySelector("a.link[href]");
+      const m = /^(?:\.\.\/\.\.\/mods\/basic\/)?post\.php\?id=(\d{1,7})$/.exec(a?.getAttribute("href") ?? "");
+      if (!a || !m) continue;
+      items.push({ id: `ce${m[1]!.padStart(7, "0")}`, title: clean(a.text), date: taiwanDate(clean(row.querySelector("small")?.text)) });
+    }
+    // 分頁列只顯示目前頁前後幾頁，而且最後一頁之後仍會列出頁碼：讀到沒有公告的頁面就停
+    const pages = [...html.matchAll(/[?&](?:amp;)?page=(\d{1,3})\b/g)].map((m) => Number(m[1]));
+    return { items, external: 0, totalPages: items.length ? Math.max(page, ...pages) : page };
+  },
+
+  parseDetail(html) {
+    const { title: heading, bodyHtml } = parseCePage(html, `${CE_BASE}post.php`);
+    const title = required(heading || null, "h3.title");
+    const files = dom(bodyHtml).querySelectorAll("a[href]").filter((a) => FILE_EXT.test(a.getAttribute("href") ?? "") || (a.getAttribute("href") ?? "").includes("uploads/"));
+    return { title, date: "", bodyHtml, attachments: collectFiles(files, `${CE_ORIGIN}${CE_BASE}`, (a) => a.text) };
+  },
+};
+
+function ceNumber(id: string): number {
+  const n = Number(id.replace(/^ce/, ""));
+  if (!id.startsWith("ce") || !Number.isInteger(n) || n <= 0) throw new IngestionError("INTERNAL_ERROR", `ce id unknown: ${id}`);
+  return n;
+}
+
+/**
+ * 通訊系頁面：右欄 div#content（列表型頁面沒有 #content，用右欄 div.col-md-9）。
+ * 頁面多半沒有標題（h3.title 空白），改用選單上連到本頁的連結文字。
+ */
+export function parseCePage(html: string, path: string, query?: Record<string, string>): { title: string; bodyHtml: string } {
+  const root = dom(html);
+  const self = `${path.split("/").pop()}${query && Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
+  const menu = root.querySelectorAll("a[href]").find((a) => (a.getAttribute("href") ?? "").endsWith(`/${self}`) && clean(a.text));
+  const title = clean(root.querySelector("h3.title")?.text) || clean(menu?.text);
+  const columns = root.querySelectorAll("div.col-md-9");
+  const body = required(root.querySelector("div#content") ?? columns.at(-1) ?? null, "div#content");
+  for (const el of body.querySelectorAll("script, style, link, h3.title")) el.remove();
+  // 固定頁的標題由來源設定提供（多數頁面沒有標題）；內文頁一定有 h3.title
+  return { title, bodyHtml: body.innerHTML };
+}
+
 // ── 財務金融英語碩士學位學程 GMBA www.gmba.ntpu.edu.tw（JSP，與語言中心同一家廠商、版型不同；2026-11-03 加入）──
 // 列表 news.jsp?npage=（每頁 12 則）只顯示月、日；內文頁 news_in.jsp?np_id=NP + 建立時間（毫秒），日期取自編號。
 
@@ -1669,6 +1826,8 @@ export const HTML_SITES = {
   "finc-nuxt": fincSite,
   "pa-october": paSite,
   "rebe-jsp": rebeSite,
+  "csie-php": csieSite,
+  "ce-php": ceSite,
   "up-wp": wpSite("https://urbanplanning.ntpu.edu.tw", "up"),
   "inrm-wp": wpSite("https://inrm.ntpu.edu.tw", "inrm"),
   "sw-module": moduleCmsSite({ origin: "https://www.sw.ntpu.edu.tw", newsLists: [5, 6, 7, 5430], idPrefix: "sw" }),

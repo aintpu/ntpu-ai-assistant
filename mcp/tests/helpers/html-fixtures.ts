@@ -405,6 +405,35 @@ export class FakeSites {
       const pg = /^\/wp\/v2\/pages\/(\d+)$/.exec(route);
       if (pg) return json({ id: Number(pg[1]), title: { rendered: "研究所簡介" }, content: { rendered: `<p>${"研究所介紹內容。".repeat(10)}</p>` }, link: `${url.origin}/about-${pg[1]}/`, modified_gmt: "2026-10-01T00:00:00" });
     }
+    if (url.hostname === "www.csie.ntpu.edu.tw") {
+      // 資工系：每個分類一頁列出全部（系所公告與演講資訊有一則重複）；師資頁的姓名索引沒有結束標籤
+      const page = (inner: string) => `<html><body><div class="content-box">${inner}</div><footer>頁尾</footer></body></html>`;
+      const list = /^\/pages\/(7|5|2|6)$/.exec(url.pathname);
+      if (list) {
+        const row = (n: number, date: string) => `<div class="list"><a href="//www.csie.ntpu.edu.tw/pages_detail/${n}">[${date}] <b>資工系公告 ${n}</b></a></div>`;
+        return html(page(`<h1>系所公告</h1><div class="content">${row(2300 + Number(list[1]), "2026-12-0" + list[1])}${row(2354, "2026-12-08")}</div>`));
+      }
+      const detail = /^\/pages_detail\/(\d+)$/.exec(url.pathname);
+      if (detail) return html(page(`<h1>修業辦法</h1><h3>資工系公告 ${detail[1]}<h4></h4><div class="border"></div></h3><div class="content"><p>${"資工系內文說明。".repeat(8)}</p><a href="//www.csie.ntpu.edu.tw/uploads/file/a.pdf">附件</a></div>`));
+      return html(page(`<h1>師資簡介</h1><div class="linkbar"><a href="#王資工">王資工</a><h2 class="text-center">專任教授</h2><div class="panel"><p>姓名：王資工 教授</p><p>專 長：${"演算法、資訊安全、".repeat(6)}</p></div></div>`));
+    }
+    if (url.hostname === "www.ce.ntpu.edu.tw") {
+      // 通訊系：系辦公告兩頁，分頁列在最後一頁之後仍列頁碼；其他分類一頁
+      const shell = (inner: string) => `<html><body><nav><a href="../../mods/basic/content_top.php?top=1">系所簡介</a></nav><div class="col-md-3">左欄</div>${inner}<footer>頁尾</footer></body></html>`;
+      const q = url.searchParams;
+      if (url.pathname === "/mods/basic/news.php" && q.get("news") !== "4") {
+        const news = Number(q.get("news"));
+        const p = Number(q.get("page") ?? 1);
+        const rows = p <= (news === 1 ? 2 : 1) ? `<tr><td><a class='link' href='../../mods/basic/post.php?id=${news * 10 + p}'>通訊系公告 ${news * 10 + p}</a></td><td><small class='s-txt'>2026-11-0${p}</small></td></tr>` : "";
+        const pager = [p, p + 1, p + 2].map((n) => `<a href='../../mods/basic/news.php?news=${news}&page=${n}' class='page'>${n}</a>`).join("");
+        return html(shell(`<div class="col-md-9"><table><tbody class="tb">${rows}</tbody></table><div class="pagination">${pager}</div></div>`));
+      }
+      if (url.pathname === "/mods/basic/post.php") {
+        return html(shell(`<div class="col-md-9"><h3 class="title">通訊系公告 ${q.get("id")}</h3><hr/><div id="content"><p>通訊系公告內文。</p><a href="../../files/rule.pdf">辦法</a></div></div>`));
+      }
+      // 內容頁：多數沒有標題
+      return html(shell(`<div class="col-md-9"><h3 class="title"></h3><div id="content"><p>${"通訊工程學系介紹內容。".repeat(8)}</p></div></div>`));
+    }
     if (url.hostname === "cms-carrier.ntpu.edu.tw" && url.pathname === "/uploads/_531a116c2f.pdf") {
       return new Response(makePdf("Aging and Community Research Center introduction. ".repeat(4)), { headers: { "content-type": "application/pdf" } });
     }

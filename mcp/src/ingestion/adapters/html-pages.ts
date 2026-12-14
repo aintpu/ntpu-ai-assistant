@@ -26,7 +26,7 @@ import {
   parseFincPage,
   parsePaPage,
   parseRebePage,
-  parseWpPage,
+  parseWpPage, parseCsiePage, parseCePage,
   parseRpageTab,
   type RpageTab,
 } from "./html-sites";
@@ -230,7 +230,7 @@ function libraryListStep(source: SourceDefinition, svc: string, page: number, ca
   };
 }
 
-type SinglePageSite = "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp";
+type SinglePageSite = "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce";
 
 /** 企業永續發展研究中心的組織成員頁：資料在 data.json，官方連結指向顯示它的頁面。 */
 const CCS_DATA_PATH = "/backend/data.json";
@@ -250,6 +250,8 @@ const SINGLE_PAGE_PARSERS: Record<
   pa: (text) => parsePaPage(text),
   rebe: (text) => parseRebePage(text),
   wp: (text) => parseWpPage(text),
+  csie: (text) => parseCsiePage(text),
+  ce: (text, path, query) => parseCePage(text, path, query),
 };
 
 /** 一頁一筆的內容頁：編號 <site>p + 路徑與參數去掉符號後的雜湊（語言中心沿用 lcp）。 */
@@ -415,7 +417,7 @@ export const htmlPagesAdapter: Adapter = {
   start(source) {
     const cfg = source.adapter;
     if (cfg.kind !== "html-pages") throw new IngestionError("INTERNAL_ERROR", "wrong adapter");
-    if (cfg.site === "lc" || cfg.site === "gmba" || cfg.site === "ebrc" || cfg.site === "ccs" || cfg.site === "sociology" || cfg.site === "law" || cfg.site === "finc" || cfg.site === "pa" || cfg.site === "rebe" || cfg.site === "wp") {
+    if (cfg.site === "lc" || cfg.site === "gmba" || cfg.site === "ebrc" || cfg.site === "ccs" || cfg.site === "sociology" || cfg.site === "law" || cfg.site === "finc" || cfg.site === "pa" || cfg.site === "rebe" || cfg.site === "wp" || cfg.site === "csie" || cfg.site === "ce") {
       const site = cfg.site;
       if (cfg.pages.length === 0 || cfg.pages.length > 60 || !cfg.pages.every((p) => source.entrypoints.includes(p.path))) {
         throw new IngestionError("URL_NOT_ALLOWED", `invalid ${site} pages for ${source.id}`);

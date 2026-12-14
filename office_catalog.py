@@ -96,6 +96,18 @@ MCP_ONLY_OFFICES = {
     "inrm": ("自然資源與環境管理研究所", "Graduate Institute of Natural Resource Management",
              ("自然資源與環境管理研究所", "自然資源與環境管理", "自然資源所", "資源管理研究所", "資環所", "自然資源所所長",
               "自然資源所老師", "自然資源所師資", "自然資源所招生", "自然資源所公告")),
+    # 2026-12-15 加入（使用者指定）：電機資訊學院（new.ntpu.edu.tw/computer-science，含人工智慧與資通訊技術研究中心、
+    # 產業碩士專班、院博士班）與所屬資訊工程學系、通訊工程學系
+    "coecs": ("電機資訊學院", "College of Electrical Engineering and Computer Science",
+              ("電機資訊學院", "電資學院", "電資院", "北大電資", "電機資訊學院院長", "電資院院長", "電資院辦公室", "電資院公告",
+               "電資院博士班", "電機資訊學院博士班", "智慧製造與系統應用產業碩士專班", "電機與資通訊產業碩士專班", "產碩專班",
+               "人工智慧與資通訊技術研究中心", "前瞻科技研究中心", "音律電機資訊大樓", "電資大樓")),
+    "csie": ("資訊工程學系", "Department of Computer Science and Information Engineering",
+             ("資訊工程學系", "資訊工程", "資工系", "資工所", "北大資工", "資工系主任", "資工系老師", "資工系教授", "資工系師資",
+              "資工系招生", "資工系公告", "資工系課程", "資工系專題", "資工系系友", "資工系獎學金")),
+    "ce": ("通訊工程學系", "Department of Communication Engineering",
+           ("通訊工程學系", "通訊工程", "通訊系", "通訊所", "北大通訊", "通訊系主任", "通訊系老師", "通訊系教授", "通訊系師資",
+            "通訊系招生", "通訊系公告", "通訊系課程", "通訊系專題", "通訊系實驗室")),
     "ccs": ("企業永續發展研究中心", "Center for Corporate Sustainability",
             ("企業永續發展研究中心", "企業永續發展中心", "企業永續中心", "seed評鑑", "seed 評鑑", "臺灣永續投資調查", "台灣永續投資調查")),
 }
@@ -106,7 +118,8 @@ OFFICE_PARENTS = {"mis": "cob", "dba": "cob", "coop": "cob", "acc": "cob", "stat
                   "iemba": "cob", "gmba": "cob", "fintech": "cob", "ebrc": "cob", "ccs": "cob",
                   "econ": "coss", "soc": "coss", "sw": "coss", "crm": "coss",
                   "law": "colaw",
-                  "pa": "copa", "finc": "copa", "rebe": "copa", "up": "copa", "inrm": "copa"}
+                  "pa": "copa", "finc": "copa", "rebe": "copa", "up": "copa", "inrm": "copa",
+                  "csie": "coecs", "ce": "coecs"}
 
 # Offices whose retrieval also covers other offices' FAQ.  A question about
 # the vice presidents without naming one routes to 校長室, so 校長室 searches
