@@ -335,6 +335,76 @@ export class FakeSites {
       }
       return html(page("系所頁面", `<div class="edit">${"系所介紹內容。".repeat(10)}</div><div class="backbox">上一頁</div>`));
     }
+    if (url.hostname === "finc.ntpu.edu.tw") {
+      // 財政系 Nuxt：/news 每類一則（第 2 類是外部連結）；/data 分類頁回分類內容與文章清單
+      const cate = url.searchParams.get("cate");
+      if (url.pathname === "/news") {
+        const item = cate === "2"
+          ? { urltag: "FincExt0001", title: "外部連結", post_date: "2026-11-01", url: "https://example.com" }
+          : { urltag: `FincNews000${cate}`, title: `財政系公告 ${cate}`, post_date: "2026-11-20", url: null };
+        return html(nuxtPage({ "resListzh-TW": { data: [item], total: 1 } }));
+      }
+      const news = /^\/news\/(Finc[A-Za-z0-9]+)$/.exec(url.pathname);
+      if (news) {
+        return html(nuxtPage({ "resDatazh-TW": { data: { title: `財政系公告 ${news[1]}`, post_date: "2026-11-20", content: [{ title: null, content: "<p>財政系公告內文。</p>" }], files: [] } } }));
+      }
+      if (url.pathname.startsWith("/target/")) {
+        return html(nuxtPage({ "resDatazh-TW": { data: { title: "系所簡介", content: [{ title: null, content: `<p>${"財政學系介紹。".repeat(10)}</p>` }], files: [] } } }));
+      }
+      if (url.pathname === "/teacher") {
+        return html(nuxtPage({ "resCategoryzh-TW": { data: [{ id: 1, name: "專任教師" }, { id: 2, name: "兼任教師" }] }, "resListzh-TW": { data: [{ name: "王財政", title: "教授", school: "國立政治大學財政學博士", skillName: "租稅理論、地方財政、公共經濟學", duties: "系主任" }, { name: "李財政", title: "副教授", school: "美國伊利諾大學經濟學博士", skillName: "財政政策、社會保險" }] } }));
+      }
+      if (url.pathname.startsWith("/page/")) {
+        return html(nuxtPage({ customDataFinc: { data: { name: "聯絡我們", content: [{ title: null, content: `<p>${"財政學系辦公室。".repeat(10)}</p>` }] } } }));
+      }
+      return html(
+        nuxtPage({
+          dataType: { data: { name: "招生資訊" } },
+          dataCategory: { data: [{ id: Number(cate ?? 1), name: "學士班", content: [{ title: null, content: `<p>${"財政學系招生說明。".repeat(10)}</p>` }], files: [] }] },
+          dataList: { data: [{ title: `面試名單 ${cate}`, newsUrltag: `FincData00${cate}`, date_at: "2026-10-10 00:00:00", categoryName: "學士班" }] },
+        }),
+      );
+    }
+    if (url.hostname === "pa.ntpu.edu.tw") {
+      // 公行系 October：每個列表一則（最新消息與學制專區轉貼同一篇，以編號去重）；內容頁都回同一份
+      const crumb = `<ol class="breadcrumb"><li>首頁</li><li>系所介紹</li><li>教育目標</li></ol>`;
+      const detailPaths = ["/news_detail", "/student_detail", "/admission_detail", "/friend-detail", "/foundation-detail"];
+      if (detailPaths.includes(url.pathname)) {
+        const id = url.searchParams.get("id");
+        return html(`${crumb}<div class="content-box"><div class="content-left"><h2>公行系公告 ${id}</h2><div class="tab-date">2026-11-0${Number(id) % 9 || 1}</div><p>公行系公告內文。</p></div></div>`);
+      }
+      const listPaths = ["/news", "/bachelor", "/extbachelor", "/master", "/insmaster", "/doctor", "/article-list", "/friend-articles", "/foundation-articles"];
+      if (listPaths.includes(url.pathname) && url.searchParams.has("category_id")) {
+        const c = Number(url.searchParams.get("category_id") || 99);
+        const row = (id: number, path = "/news_detail") => `<a href="https://pa.ntpu.edu.tw${path}?id=${id}"><div class="tab-tit">公行系公告 ${id}</div><div class="tab-date">2026-11-01</div></a>`;
+        return html(`<div class="content-box">${row(5000)}${row(5000 + c, url.pathname === "/news" ? "/news_detail" : "/student_detail")}<a href="https://forms.gle/x">外部表單</a></div>`);
+      }
+      return html(`${crumb}<div class="content-box"><h2>教育目標</h2><div class="content-left"><p>${"公共行政暨政策學系教育目標。".repeat(10)}</p></div></div>`);
+    }
+    if (url.hostname === "www.rebe.ntpu.edu.tw") {
+      // 不動產系 JSP：每個列表一則；內文與內容頁同版型
+      const page = (title: string, inner: string) => `<html><body><div class="crumb_area"><a>Home</a><span>${title}</span></div><div class="right_title">${title}</div><div class="right_contentBg">${inner}</div></body></html>`;
+      const detail = /^\/web\/(news|student|study|alumns|research)\/\1_in\.jsp$/.exec(url.pathname);
+      if (detail) return html(page(`不動產系公告 ${url.searchParams.get("np_no")}`, `<section class="text_area"><p>不動產系公告內文。</p></section>`));
+      const dm = url.searchParams.get("dm_id");
+      if (dm) {
+        const key = `NP${dm.slice(2, 15)}`;
+        return html(page("最新消息", `<a href="news_in.jsp?np_no=${key}"><div class="newsListIn"><div class="news_tit">不動產系公告 ${key}</div>2026.11.05</div></a>`));
+      }
+      return html(page("系所簡介", `<section class="text_area"><p>${"不動產與城鄉環境學系介紹。".repeat(10)}</p></section>`));
+    }
+    if (url.hostname === "urbanplanning.ntpu.edu.tw" || url.hostname === "inrm.ntpu.edu.tw") {
+      // WordPress REST：文章兩篇；頁面依編號回同一份內容
+      const route = url.searchParams.get("rest_route") ?? "";
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json; charset=UTF-8" } });
+      if (route === "/wp/v2/posts") {
+        return json(url.searchParams.get("offset") === "0" ? [{ id: 11, date: "2026-11-02T10:00:00", title: { rendered: "研究所公告 11" } }, { id: 12, date: "2026-11-03T10:00:00", title: { rendered: "研究所公告 12" } }] : []);
+      }
+      const post = /^\/wp\/v2\/posts\/(\d+)$/.exec(route);
+      if (post) return json({ id: Number(post[1]), date: "2026-11-02T10:00:00", title: { rendered: `研究所公告 ${post[1]}` }, content: { rendered: "<p>研究所公告內文。</p><style>.x{}</style>" }, link: `${url.origin}/?p=${post[1]}` });
+      const pg = /^\/wp\/v2\/pages\/(\d+)$/.exec(route);
+      if (pg) return json({ id: Number(pg[1]), title: { rendered: "研究所簡介" }, content: { rendered: `<p>${"研究所介紹內容。".repeat(10)}</p>` }, link: `${url.origin}/about-${pg[1]}/`, modified_gmt: "2026-10-01T00:00:00" });
+    }
     if (url.hostname === "cms-carrier.ntpu.edu.tw" && url.pathname === "/uploads/_531a116c2f.pdf") {
       return new Response(makePdf("Aging and Community Research Center introduction. ".repeat(4)), { headers: { "content-type": "application/pdf" } });
     }

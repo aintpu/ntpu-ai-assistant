@@ -31,10 +31,10 @@ describe("all offices", () => {
   it("registers every office with announcements, each with its own site key", () => {
     // 官網來源（公告與介紹頁）；人工整理檔（法規、FAQ）另有測試。
     const sources = enabledSources().filter((s) => s.entityType === "announcement" || s.entityType === "page");
-    expect(new Set(sources.map((s) => s.sourceUnit)).size).toBe(42);
+    expect(new Set(sources.map((s) => s.sourceUnit)).size).toBe(48);
     const strapi = sources.flatMap((s) => (s.adapter.kind === "strapi-publications" ? [s.adapter.siteKey] : []));
-    expect(strapi).toHaveLength(17);
-    expect(new Set(strapi).size).toBe(17);
+    expect(strapi).toHaveLength(18);
+    expect(new Set(strapi).size).toBe(18);
     expect(sources.map((s) => s.sourceUnit)).toEqual(expect.arrayContaining(["op", "library", "lc", "president"]));
   });
 
@@ -136,7 +136,7 @@ describe("one office per cron run", () => {
       expect(due).not.toBeNull();
       seen.push(due!.id);
       await runIngestion(deps, { sourceIds: [due!.id], trigger: "test" });
-      clock.advance(600);
+      clock.advance(300); // 來源超過 120 個：若每次前進 10 分鐘，跑完一輪已超過 20 小時，第一個又會到期
     }
     expect([...seen].sort()).toEqual([...order].sort());
     expect(await pickDueSource(store, clock.nowIso())).toBeNull();

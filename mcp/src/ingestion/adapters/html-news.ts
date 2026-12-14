@@ -130,7 +130,7 @@ export const htmlNewsAdapter: Adapter = {
       request: site.listRequest(page, listIndex),
       fatal: true,
       async handle(bytes, ctx): Promise<StepOutcome> {
-        const list = site.parseList(decodeUtf8(bytes));
+        const list = site.parseList(decodeUtf8(bytes), page);
         if (page === 1 && listIndex === 0 && list.items.length === 0 && (await ctx.activeCount()) > 0) {
           throw new IngestionError("PARSER_DRIFT", "list returned zero items but canonical data exists");
         }

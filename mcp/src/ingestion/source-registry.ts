@@ -1,6 +1,6 @@
 import { validateSourceDefinition } from "./url-policy";
 import { ATTACHMENT_HOST, ATTACHMENT_PATH } from "./adapters/attachments";
-import { MIS_POST_PATH, MODULE_CMS_QUERY, RPAGE_DETAIL_PATH, SOC_NEWS_PATH } from "./adapters/html-sites";
+import { MIS_POST_PATH, MODULE_CMS_QUERY, RPAGE_DETAIL_PATH, SOC_NEWS_PATH, FINC_LISTS, PA_LISTS, PA_DETAIL_PATHS, REBE_LISTS, REBE_DETAIL_PATHS, WP_PATH } from "./adapters/html-sites";
 import { OFFICIALS } from "./officials";
 import type { FetchPolicy, PersonalDataGuard, SourceDefinition } from "./types";
 
@@ -238,6 +238,116 @@ const LAW_PAGES: { path: string; query?: Record<string, string> }[] = [
   { path: "/history" },
 ];
 const LAW_PATHS = [...new Set(LAW_PAGES.map((p) => p.path))];
+
+// ── 公共事務學院（使用者 2026-12-14 指定）───────────────────────────────────────────
+
+/** 財政學系（finc.ntpu.edu.tw，Nuxt，與法律系同廠商的較新版本）：主選單的內容頁。 */
+// 「徵才實習」（/data/15?cate=51）沒有內容且會轉址，不收
+const FINC_PAGES: { path: string; query?: Record<string, string> }[] = [
+  ...["cMQbZS3bSVgP", "nsddc5MKj6QB", "KWj1DM44d30W"].map((tag) => ({ path: `/target/${tag}` })),
+  ...[1, 2].map((cate) => ({ path: "/teacher", query: { cate: String(cate) } })),
+  { path: "/page/YrkDhz4gF2Zj" }, // 兼任師資
+  { path: "/page/34J8jy1BxLcV" }, // 助教
+  ...([[1, 1], [10, 39], [11, 41], [12, 47], [2, 9], [3, 6], [5, 33], [13, 52], [14, 49], [4, 8], [9, 30],
+    [6, 19], [6, 21], [6, 22], [6, 23], [6, 24], [7, 25], [7, 26], [7, 55], [7, 56]] as const).map(([type, cate]) => ({
+    path: `/data/${type}`,
+    query: { cate: String(cate) },
+  })),
+];
+const FINC_PATHS = [...new Set(FINC_PAGES.map((p) => p.path))];
+/** 公行系（pa.ntpu.edu.tw）固定介紹頁：中文主選單與英文版。系友資料更新（表單）與論文搜尋不收。 */
+const PA_INFO_PAGES = [
+  ...["/zh-tw/instruction/prospect", "/instruction/history", "/zh-tw/instruction/history2", "/zh-tw/instruction/goals",
+    "/zh-tw/international/dualdegree", "/zh-tw/international/investigate", "/zh-tw/international/exchange", "/zh-tw/international/english",
+    "/zh-tw/instruction/logo", "/zh-tw/instruction/contact", "/admissions/intro",
+    "/zh-tw/admissions/bachelor/transfer", "/zh-tw/admissions/bachelor/transfer-program",
+    "/zh-tw/admissions/bachelor-extension/transfer", "/zh-tw/admissions/bachelor-extension/transfer-program",
+    "/zh-tw/student/bachelor/class", "/zh-tw/student/bachelor/map", "/zh-tw/student/bachelor/creditcourse",
+    "/zh-tw/student/bachelor-extension/class", "/zh-tw/student/master/map", "/zh-tw/student/in-service/class",
+    "/zh-tw/student/in-service/map", "/zh-tw/student/phd/map", "/zh-tw/doctors",
+    "/zh-tw/alumni/introduction", "/zh-tw/joinandlist", "/zh-tw/alumni/donation", "/zh-tw/alumnistars", "/zh-tw/alumni/ntpu",
+    "/zh-tw/alumniother", "/zh-tw/alumni/foundation/introduction", "/zh-tw/foundationscholarship"],
+  ...["/en/history-and-future-prospects", "/en/educational-objectives", "/en/contact-us", "/en/student/bachelor/class",
+    "/en/student/master/class", "/en/student/phd/class02"],
+].map((path) => ({ path }));
+
+/** 公行系師資分類、法規、各學制檔案下載清單（每頁一筆；下載清單只收第一頁）。 */
+const PA_LIST_PAGES: { path: string; query: Record<string, string> }[] = [
+  ...[1, 8, 2, 3, 4, 5, 6].map((c) => ({ path: "/teacher", query: { category_id: String(c) } })),
+  ...[11, 12, 13].map((c) => ({ path: "/law", query: { category_id: String(c) } })),
+  ...([["bachelor", [25, 64]], ["extbachelor", [72, 74, 65]], ["master", [75, 66, 42]], ["insmaster", [67]], ["doctor", [77, 68, 34]]] as const)
+    .flatMap(([type, cats]) => cats.map((c) => ({ path: "/download", query: { type, category_id: String(c) } }))),
+];
+const PA_NEWS_PATHS = [...new Set(PA_LISTS.map((l) => l.path))];
+
+/** 不動產系（www.rebe.ntpu.edu.tw，JSP）固定頁：系所簡介、師資、獎助學金、期刊、系友、下載專區。 */
+const REBE_PAGES: { path: string; query?: Record<string, string> }[] = [
+  ...["CP1734086532960", "CP1734086508933", "CP1734086493332"].map((cp) => ({ path: "/web/about/about.jsp", query: { lang: "tw", cp_id: cp } })),
+  { path: "/web/about/mentor.jsp" },
+  { path: "/web/about/contact.jsp" },
+  { path: "/web/journal/journal_info.jsp" },
+  { path: "/web/journal/journal.jsp" },
+  { path: "/web/journal/statement.jsp" },
+  ...["CP1734090412597", "CP1734090389727", "CP1734060863026"].map((cp) => ({ path: "/web/alumns/alumns.jsp", query: { cp_id: cp } })),
+  ...["DM1644565675121", "DM1735040942693", "DM1644565683233", "DM1675999687891", "DM1644565694696"].map((dm) => ({ path: "/web/download/download.jsp", query: { dm_id: dm } })),
+];
+const REBE_PATHS = [...new Set(REBE_PAGES.map((p) => p.path))];
+const REBE_LIST_PATHS = [...new Set(REBE_LISTS.map((l) => l.path))];
+
+/**
+ * 都市計劃研究所、自然資源與環境管理研究所（WordPress）的頁面編號：/index.php?rest_route=/wp/v2/pages 列出的已發布頁面，
+ * 去掉只當選單分類的空白頁、首頁與尚無內容的頁面（2026-12-14 查）。
+ */
+const UP_PAGE_IDS = [1797, 3198, 3201, 3207, 3210, 3213, 3216, 3219, 3222, 3137, 3631, 3627, 3636, 3639, 3643, 3646, 3189, 3192, 3195,
+  3174, 3177, 3180, 3183, 5841, 3159, 3162, 3165, 3168, 3171, 4105, 3153, 3156, 3861, 4290, 4465, 3928];
+const INRM_PAGE_IDS = [50, 52, 55, 57, 59, 61, 63, 74, 76, 238, 244, 247, 251, 267, 1031, 1239, 1447, 1782, 89, 91, 99, 101, 103, 300, 302,
+  398, 400, 402, 404, 406, 408, 410, 412, 414, 1133, 1140, 390, 392, 374, 108, 1047, 1049, 1051, 110, 112, 1862, 34, 1481, 1488, 1492, 1536];
+const wpPages = (ids: number[]) => ids.map((id) => ({ path: WP_PATH, query: { rest_route: `/wp/v2/pages/${id}`, _fields: "id,title,content,link,modified_gmt" } }));
+const WP_QUERY = {
+  rest_route: /^\/wp\/v2\/(posts|pages)(\/\d{1,7})?$/,
+  per_page: /^100$/,
+  offset: /^\d{1,5}$/,
+  _fields: /^[a-z_,]{1,60}$/,
+};
+
+/** WordPress 研究所：文章（公告）與頁面兩個來源。 */
+function wpSources(unit: string, origin: string, site: "up-wp" | "inrm-wp", pageIds: number[]): SourceDefinition[] {
+  const common = {
+    sourceUnit: unit,
+    sourceType: "official_web" as const,
+    trustLevel: "official" as const,
+    origin,
+    allowedPathPrefixes: [WP_PATH],
+    entrypoints: [WP_PATH],
+    queryRules: { [WP_PATH]: WP_QUERY },
+    enabled: true,
+    // WordPress REST API 回應 JSON（只接受 JSON，不接受 HTML）
+    fetch: { ...HTML_FETCH, methods: ["GET" as const], acceptedContentTypes: ["application/json"] },
+    freshness: DAILY,
+  };
+  return [
+    {
+      ...common,
+      id: `${unit}-announcements`,
+      homepageUrl: `${origin}/`,
+      newsUrlBase: origin,
+      parser: "html-news",
+      adapter: { kind: "html-news", site, maxDetailsPerRun: 30, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+      entityType: "announcement",
+    },
+    {
+      ...common,
+      id: `${unit}-site-pages`,
+      homepageUrl: `${origin}/`,
+      newsUrlBase: origin,
+      parser: "html-pages",
+      adapter: { kind: "html-pages", site: "wp", pages: wpPages(pageIds) },
+      entityType: "page",
+    },
+  ];
+}
+
+const FINC_LIST_PATHS = [...new Set(FINC_LISTS.map((l) => l.path).filter((p) => p !== "/news"))];
 
 /** 社科院高齡與社區研究中心簡介（學校「研究中心介紹」頁連到的 PDF；使用者 2026-11-14 指定）。 */
 const COSS_PDFS = [{ path: "/uploads/_531a116c2f.pdf", title: "社會科學學院高齡與社區研究中心簡介" }];
@@ -517,6 +627,12 @@ export const UNIT_NAMES: Record<string, string> = {
   "social-sciences": "社會科學學院",
   law: "法律學院",
   lawdept: "法律學系",
+  "public-affairs": "公共事務學院",
+  pa: "公共行政暨政策學系",
+  rebe: "不動產與城鄉環境學系",
+  up: "都市計劃研究所",
+  inrm: "自然資源與環境管理研究所",
+  finc: "財政學系",
 };
 
 /**
@@ -544,6 +660,8 @@ const STRAPI_ANNOUNCEMENT_UNITS: { unit: string; siteKey: string; newsUrlBase?: 
   { unit: "social-sciences", siteKey: "social_sciences_ntpu" },
   // 2026-12-05 加入（使用者指定）：法律學院
   { unit: "law", siteKey: "law_ntpu" },
+  // 2026-12-14 加入（使用者指定）：公共事務學院
+  { unit: "public-affairs", siteKey: "public_affairs_ntpu" },
 ];
 
 /**
@@ -585,6 +703,8 @@ const SITE_PAGE_PREFIXES: { id: string; unit: string; prefix: string }[] = [
   { id: "social-sciences", unit: "social-sciences", prefix: "/social-sciences/" },
   // 含講座教授、名譽教授、財經法研究中心（/law/cplaw）等子頁
   { id: "law", unit: "law", prefix: "/law/" },
+  // 含民意與選舉研究中心（/public-affairs/public-opinion）
+  { id: "public-affairs", unit: "public-affairs", prefix: "/public-affairs/" },
 ];
 
 /** 公告附件檔案（cms-carrier.ntpu.edu.tw/uploads/）：每個請求間隔 0.5 秒，單檔上限 15 MB。 */
@@ -624,6 +744,7 @@ const DOCUMENT_SITES: { unit: string; site: string; siteKey?: string }[] = [
   { unit: "business", site: "business" }, { unit: "library", site: "library" }, { unit: "sustainable", site: "sustainable" },
   { unit: "social-sciences", site: "social-sciences", siteKey: "social_sciences_ntpu" },
   { unit: "law", site: "law" },
+  { unit: "public-affairs", site: "public-affairs", siteKey: "public_affairs_ntpu" },
 ];
 
 const strapiOrigin = {
@@ -1166,6 +1287,141 @@ const WEB_SOURCES: SourceDefinition[] = [
     entityType: "page",
     enabled: true,
     // 課程頁把各學年課程與附件放在頁面資料裡，約 0.5 MB；教師清單含研究計畫
+    fetch: { ...HTML_FETCH, methods: ["GET"], maxResponseBytes: 8 * 1024 * 1024 },
+    freshness: DAILY,
+  },
+  {
+    // 公行系：最新消息、各學制專區、招生、系友會、基金會列表（全部翻完），內文頁五種網址
+    id: "pa-announcements",
+    sourceUnit: "pa",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://pa.ntpu.edu.tw/news",
+    newsUrlBase: "https://pa.ntpu.edu.tw/news_detail",
+    origin: "https://pa.ntpu.edu.tw",
+    allowedPathPrefixes: [...PA_NEWS_PATHS, ...PA_DETAIL_PATHS],
+    entrypoints: [...PA_NEWS_PATHS, ...PA_DETAIL_PATHS],
+    queryRules: {
+      ...Object.fromEntries(PA_NEWS_PATHS.map((p) => [p, { category_id: /^\d{0,3}$/, page: /^\d{1,3}$/, type: /^[a-z]{4,12}_adm$/ }])),
+      ...Object.fromEntries(PA_DETAIL_PATHS.map((p) => [p, { id: /^\d{1,7}$/, category_id: /^\d{1,3}$/, type: /^[a-z]{4,12}(_adm)?$/ }])),
+    },
+    parser: "html-news",
+    // 列表約 150 頁，內文每次最多 40 則：合計不超過單次排程 200 個請求
+    adapter: { kind: "html-news", site: "pa-october", maxDetailsPerRun: 40, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+    entityType: "announcement",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  ...(
+    [
+      ["pa-site-pages", PA_INFO_PAGES],
+      ["pa-list-pages", PA_LIST_PAGES],
+    ] as const
+  ).map(([id, pages]): SourceDefinition => {
+    const paths = [...new Set(pages.map((p) => p.path))];
+    return {
+      id,
+      sourceUnit: "pa",
+      sourceType: "official_web",
+      trustLevel: "official",
+      homepageUrl: "https://pa.ntpu.edu.tw/zh-tw",
+      newsUrlBase: "https://pa.ntpu.edu.tw",
+      origin: "https://pa.ntpu.edu.tw",
+      allowedPathPrefixes: paths,
+      entrypoints: paths,
+      queryRules: Object.fromEntries(
+        paths.filter((p) => ["/teacher", "/law", "/download"].includes(p)).map((p) => [p, { category_id: /^\d{1,3}$/, type: /^[a-z]{4,12}$/ }]),
+      ),
+      parser: "html-pages",
+      adapter: { kind: "html-pages", site: "pa", pages },
+      entityType: "page",
+      enabled: true,
+      fetch: { ...HTML_FETCH, methods: ["GET"] },
+      freshness: DAILY,
+    };
+  }),
+  ...wpSources("up", "https://urbanplanning.ntpu.edu.tw", "up-wp", UP_PAGE_IDS),
+  ...wpSources("inrm", "https://inrm.ntpu.edu.tw", "inrm-wp", INRM_PAGE_IDS),
+  {
+    // 不動產系：公告七類與招生、學生、成果專區列表（GET npage 翻頁），內文 <區>_in.jsp
+    id: "rebe-announcements",
+    sourceUnit: "rebe",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://www.rebe.ntpu.edu.tw/web/news/news.jsp",
+    newsUrlBase: "https://www.rebe.ntpu.edu.tw/web/news/news_in.jsp",
+    origin: "https://www.rebe.ntpu.edu.tw",
+    allowedPathPrefixes: [...REBE_LIST_PATHS, ...REBE_DETAIL_PATHS],
+    entrypoints: [...REBE_LIST_PATHS, ...REBE_DETAIL_PATHS],
+    queryRules: {
+      ...Object.fromEntries(REBE_LIST_PATHS.map((p) => [p, { dm_id: /^DM\d{10,16}$/, npage: /^\d{1,3}$/ }])),
+      ...Object.fromEntries(REBE_DETAIL_PATHS.map((p) => [p, { dm_id: /^DM\d{10,16}$/, np_no: /^NP\d{10,16}$/, np_id: /^NP\d{10,16}$/, cp_no: /^CP\d{10,16}$/ }])),
+    },
+    parser: "html-news",
+    adapter: { kind: "html-news", site: "rebe-jsp", maxDetailsPerRun: 30, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+    entityType: "announcement",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    id: "rebe-site-pages",
+    sourceUnit: "rebe",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://www.rebe.ntpu.edu.tw/home.jsp?lang=tw",
+    newsUrlBase: "https://www.rebe.ntpu.edu.tw",
+    origin: "https://www.rebe.ntpu.edu.tw",
+    allowedPathPrefixes: REBE_PATHS,
+    entrypoints: REBE_PATHS,
+    queryRules: {
+      "/web/about/about.jsp": { lang: /^tw$/, cp_id: /^CP\d{10,16}$/ },
+      "/web/alumns/alumns.jsp": { cp_id: /^CP\d{10,16}$/ },
+      "/web/download/download.jsp": { dm_id: /^DM\d{10,16}$/ },
+    },
+    parser: "html-pages",
+    adapter: { kind: "html-pages", site: "rebe", pages: REBE_PAGES },
+    entityType: "page",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    // 財政學系：/news 三個分類與 /data 分類頁文章清單的第一頁（翻頁走瀏覽器端 API，不使用）
+    id: "finc-announcements",
+    sourceUnit: "finc",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://finc.ntpu.edu.tw/news?cate=1",
+    newsUrlBase: "https://finc.ntpu.edu.tw/news",
+    origin: "https://finc.ntpu.edu.tw",
+    allowedPathPrefixes: ["/news", ...FINC_LIST_PATHS],
+    entrypoints: ["/news", ...FINC_LIST_PATHS],
+    queryRules: Object.fromEntries(["/news", ...FINC_LIST_PATHS].map((p) => [p, { cate: /^\d{1,3}$/ }])),
+    pathRules: [SOC_NEWS_PATH],
+    parser: "html-news",
+    adapter: { kind: "html-news", site: "finc-nuxt", maxDetailsPerRun: 30, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+    entityType: "announcement",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    id: "finc-site-pages",
+    sourceUnit: "finc",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://finc.ntpu.edu.tw/",
+    newsUrlBase: "https://finc.ntpu.edu.tw",
+    origin: "https://finc.ntpu.edu.tw",
+    allowedPathPrefixes: FINC_PATHS,
+    entrypoints: FINC_PATHS,
+    queryRules: Object.fromEntries(FINC_PATHS.filter((p) => p === "/teacher" || p.startsWith("/data/")).map((p) => [p, { cate: /^\d{1,3}$/ }])),
+    parser: "html-pages",
+    adapter: { kind: "html-pages", site: "finc", pages: FINC_PAGES },
+    entityType: "page",
+    enabled: true,
     fetch: { ...HTML_FETCH, methods: ["GET"], maxResponseBytes: 8 * 1024 * 1024 },
     freshness: DAILY,
   },
