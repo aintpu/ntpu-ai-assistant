@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CanonicalStore } from "../../src/db/canonical-store";
 import { runIngestion, type IngestionDeps } from "../../src/ingestion/run-ingestion";
+import { selectDetails } from "../../src/ingestion/adapters/html-news";
 import { gmbaDate } from "../../src/ingestion/adapters/html-sites";
 import { TestD1 } from "../helpers/d1-shim";
 import { FakeStrapi, FixedClock, MemoryRawArchive, routedFetch } from "../helpers/fixtures";
@@ -128,9 +129,9 @@ describe("College of Social Sciences departments added 2026-11-14", () => {
   it("module-cms pages follow sub-page links one level, without re-fetching configured pages", async () => {
     await runIngestion(deps, { sourceIds: ["sw-site-pages"], trigger: "test" });
     const urls = rows("sw").map((r) => r.source_url);
-    expect(urls).toContain("https://www.sw.ntpu.edu.tw/index.php?option=module&lang=cht&task=pageinfo&id=7001");
+    expect(urls).toContain("https://sw.ntpu.edu.tw/index.php?option=module&lang=cht&task=pageinfo&id=7001");
     expect(urls.filter((u) => u.endsWith("task=showlist&id=21"))).toHaveLength(1);
-    expect(urls).toContain("https://www.sw.ntpu.edu.tw/index.php?option=members&lang=cht&task=showlist&id=1");
+    expect(urls).toContain("https://sw.ntpu.edu.tw/index.php?option=members&lang=cht&task=showlist&id=1");
   });
 
   it("sociology reads the Nuxt payload: first page of each category, external links skipped, data and member pages", async () => {
@@ -241,6 +242,35 @@ describe("College of EECS departments added 2026-12-15", () => {
     expect(post.source_url).toBe("https://www.ce.ntpu.edu.tw/mods/basic/post.php?id=11");
     expect(JSON.parse(post.payload_json).attachments.map((a: { url: string }) => a.url)).toEqual(["https://www.ce.ntpu.edu.tw/files/rule.pdf"]);
     expect(got.find((r) => r.source_url === "https://www.ce.ntpu.edu.tw/mods/basic/content_left.php?left=10")!.title).toBe("榮譽榜");
+  });
+});
+
+describe("Department of Electrical Engineering (root path only) added 2026-12-30", () => {
+  it("reads the paged news table, posts and pages under /?page_id=", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["ee-announcements", "ee-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    const got = rows("ee");
+    const news = got.filter((r) => r.entity_type === "announcement");
+    expect(news.map((r) => [r.stable_key, r.source_url])).toEqual([
+      ["ee:ee0007001", "https://ee.ntpu.edu.tw/?p=7001"],
+      ["ee:ee0007002", "https://ee.ntpu.edu.tw/?p=7002"],
+    ]);
+    const post = JSON.parse(news[0]!.payload_json);
+    expect(post.publishedAt).toBe("2026-10-31T16:00:00.000Z");
+    expect(post.attachments).toHaveLength(1);
+    const page = got.find((r) => r.source_url === "https://ee.ntpu.edu.tw/?page_id=3864")!;
+    expect(page.title).toBe("碩士班：課程規劃");
+    expect(page.payload_json).not.toMatch(/側邊選單|重複的分類/);
+  });
+});
+
+describe("html news: list titles that never match the detail page", () => {
+  it("are not re-fetched until the next day", () => {
+    const config = { kind: "html-news", site: "crm-module", maxDetailsPerRun: 30, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: "off" } as const;
+    const items = [{ id: "crm0000001", title: "列表標題", date: "" }];
+    const known = new Map([["crm0000001", { title: "內文標題", publishedAt: null, verifiedAt: "2026-12-30T00:00:00.000Z" }]]);
+    expect(selectDetails(items, known, config, "2026-12-30T01:00:00.000Z")).toEqual({ chosen: [], deferred: 0 });
+    expect(selectDetails(items, known, config, "2026-12-30T21:00:00.000Z").chosen).toHaveLength(1);
   });
 });
 

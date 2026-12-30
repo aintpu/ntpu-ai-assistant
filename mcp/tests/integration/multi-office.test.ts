@@ -31,7 +31,7 @@ describe("all offices", () => {
   it("registers every office with announcements, each with its own site key", () => {
     // 官網來源（公告與介紹頁）；人工整理檔（法規、FAQ）另有測試。
     const sources = enabledSources().filter((s) => s.entityType === "announcement" || s.entityType === "page");
-    expect(new Set(sources.map((s) => s.sourceUnit)).size).toBe(51);
+    expect(new Set(sources.map((s) => s.sourceUnit)).size).toBe(52);
     const strapi = sources.flatMap((s) => (s.adapter.kind === "strapi-publications" ? [s.adapter.siteKey] : []));
     expect(strapi).toHaveLength(19);
     expect(new Set(strapi).size).toBe(19);
@@ -143,6 +143,19 @@ describe("one office per cron run", () => {
 
     clock.advance(MIN_SOURCE_INTERVAL_SECONDS);
     expect((await pickDueSource(store, clock.nowIso()))!.id).toBe(seen[0]);
+  });
+
+  it("a daily office overdue by more than 26 hours goes before one that still has pending details", async () => {
+    for (const s of enabledSources()) {
+      await store.ensureSource(s, clock.nowIso());
+      await store.markStarted(s.id, clock.nowIso());
+    }
+    await store.setSourceResult("rebe-announcements", "partial", clock.nowIso(), 5);
+    clock.advance(3600);
+    expect((await pickDueSource(store, clock.nowIso()))!.id).toBe("rebe-announcements");
+    clock.advance(26 * 3600);
+    await store.markStarted("rebe-announcements", new Date(Date.parse(clock.nowIso()) - 3600_000).toISOString());
+    expect((await pickDueSource(store, clock.nowIso()))!.id).not.toBe("rebe-announcements");
   });
 
   it("an office whose run crashed is not retried until it is due again", async () => {

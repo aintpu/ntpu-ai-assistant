@@ -20,6 +20,13 @@ function changedOnList(item: ListItem, known: KnownRecord): boolean {
   return false;
 }
 
+/**
+ * 列表與資料庫不一致時，剛驗證過的先不重抓。有些網站列表上的標題本來就跟內文頁不同（犯罪所 62 則、不動產系 5 則），
+ * 重抓多少次都不會一致：2026-12 這兩個來源每小時重抓同一批、永遠做不完，擠掉其他來源。
+ * 要大於 REVERIFY_WRITE_INTERVAL_SECONDS（沒變的資料多久才更新 verified_at），且不超過每日抓取的間隔。
+ */
+export const LIST_MISMATCH_RECHECK_SECONDS = 20 * 3600;
+
 interface Candidate {
   item: ListItem;
   rank: number;
@@ -39,11 +46,12 @@ export function selectDetails(
   const normal = Date.parse(nowIso) - config.reverifyAfterSeconds * 1000;
   const forced = reverifyBefore ? Date.parse(reverifyBefore) : Number.NEGATIVE_INFINITY;
   const staleBefore = Math.max(normal, Number.isNaN(forced) ? Number.NEGATIVE_INFINITY : forced);
+  const mismatchBefore = Date.parse(nowIso) - LIST_MISMATCH_RECHECK_SECONDS * 1000;
   const candidates: Candidate[] = [];
   for (const item of items) {
     const k = known.get(item.id);
     if (!k) candidates.push({ item, rank: 0, verifiedAt: "" });
-    else if (changedOnList(item, k)) candidates.push({ item, rank: 1, verifiedAt: k.verifiedAt });
+    else if (changedOnList(item, k) && Date.parse(k.verifiedAt) <= mismatchBefore) candidates.push({ item, rank: 1, verifiedAt: k.verifiedAt });
     else if (Date.parse(k.verifiedAt) < staleBefore) candidates.push({ item, rank: 2, verifiedAt: k.verifiedAt });
   }
   candidates.sort((a, b) => a.rank - b.rank || a.verifiedAt.localeCompare(b.verifiedAt));

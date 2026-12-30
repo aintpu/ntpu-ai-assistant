@@ -373,10 +373,12 @@ async function ingestSource(
 export const MIN_SOURCE_INTERVAL_SECONDS = 20 * 60 * 60;
 /** 上次還有內文沒抓完的來源，隔多久可以接著抓（大於單次執行時間，避免同時執行）。 */
 export const PENDING_RETRY_SECONDS = 15 * 60;
+/** 每日來源超過這個時間沒跑就先跑，不讓抓不完的來源一直佔住額度（資料超過 48 小時才算過期）。 */
+export const OVERDUE_SECONDS = 26 * 60 * 60;
 
 /**
  * Cron 每 10 分鐘觸發一次，每次只挑一個「到期」的來源，避免單次執行超過 Cloudflare 的
- * 執行時間與 D1 查詢次數限制。從沒跑過的優先，其次是上次還有內文沒抓完的，再來是最久沒跑的；
+ * 執行時間與 D1 查詢次數限制。從沒跑過的優先，其次是逾期的每日來源，再來是上次還有內文沒抓完的，最後是最久沒跑的；
  * 都還沒到期就回傳 null。
  */
 export async function pickDueSource(
@@ -395,8 +397,9 @@ export async function pickDueSource(
     const pending = (row?.pending_count ?? 0) > 0;
     let rank: number;
     if (at === Number.NEGATIVE_INFINITY) rank = 0;
-    else if (pending && at <= nowMs - PENDING_RETRY_SECONDS * 1000) rank = 1;
-    else if (at <= nowMs - minIntervalSeconds * 1000) rank = 2;
+    else if (at <= nowMs - OVERDUE_SECONDS * 1000) rank = 1;
+    else if (pending && at <= nowMs - PENDING_RETRY_SECONDS * 1000) rank = 2;
+    else if (at <= nowMs - minIntervalSeconds * 1000) rank = 3;
     else continue;
     if (!best || rank < best.rank || (rank === best.rank && at < best.at)) best = { source, rank, at };
   }

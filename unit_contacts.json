@@ -194,8 +194,8 @@
     },
     "sw": {
       "phone": "02-8674-1111 #67012～67016",
-      "source": "https://www.sw.ntpu.edu.tw/",
-      "members": "https://www.sw.ntpu.edu.tw/index.php?option=members&lang=cht&task=showlist&id=3"
+      "source": "https://sw.ntpu.edu.tw/",
+      "members": "https://sw.ntpu.edu.tw/index.php?option=members&lang=cht&task=showlist&id=3"
     },
     "crm": {
       "phone": "02-8674-1111 #67083～67087",
@@ -254,6 +254,11 @@
       "phone": "02-8674-1111 #68880、#68881",
       "source": "https://www.ce.ntpu.edu.tw/",
       "members": "https://www.ce.ntpu.edu.tw/mods/basic/content_top.php?top=26"
+    },
+    "ee": {
+      "phone": "02-8674-1111 #68882、#68883、#68884",
+      "source": "https://ee.ntpu.edu.tw/?page_id=2195",
+      "members": "https://ee.ntpu.edu.tw/?page_id=2192"
     }
   }
 }

@@ -105,6 +105,10 @@ MCP_ONLY_OFFICES = {
     "csie": ("資訊工程學系", "Department of Computer Science and Information Engineering",
              ("資訊工程學系", "資訊工程", "資工系", "資工所", "北大資工", "資工系主任", "資工系老師", "資工系教授", "資工系師資",
               "資工系招生", "資工系公告", "資工系課程", "資工系專題", "資工系系友", "資工系獎學金")),
+    # 2026-12-30 加入（使用者核准抓取根路徑）
+    "ee": ("電機工程學系", "Department of Electrical Engineering",
+           ("電機工程學系", "電機工程", "電機系", "電機所", "北大電機", "電機系主任", "電機系老師", "電機系教授", "電機系師資",
+            "電機系招生", "電機系公告", "電機系課程", "電機系專題", "電機系實驗室", "capstone專題", "嵌入式系統學士學分學程")),
     "ce": ("通訊工程學系", "Department of Communication Engineering",
            ("通訊工程學系", "通訊工程", "通訊系", "通訊所", "北大通訊", "通訊系主任", "通訊系老師", "通訊系教授", "通訊系師資",
             "通訊系招生", "通訊系公告", "通訊系課程", "通訊系專題", "通訊系實驗室")),
@@ -119,7 +123,7 @@ OFFICE_PARENTS = {"mis": "cob", "dba": "cob", "coop": "cob", "acc": "cob", "stat
                   "econ": "coss", "soc": "coss", "sw": "coss", "crm": "coss",
                   "law": "colaw",
                   "pa": "copa", "finc": "copa", "rebe": "copa", "up": "copa", "inrm": "copa",
-                  "csie": "coecs", "ce": "coecs"}
+                  "csie": "coecs", "ce": "coecs", "ee": "coecs"}
 
 # Offices whose retrieval also covers other offices' FAQ.  A question about
 # the vice presidents without naming one routes to 校長室, so 校長室 searches
