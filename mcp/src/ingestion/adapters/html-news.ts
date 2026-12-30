@@ -8,12 +8,19 @@ import { decodeUtf8 } from "./types";
 
 /** 列表最多翻幾頁（語言中心目前約 73 頁）。 */
 const MAX_LIST_PAGES = 200;
+/**
+ * 列表與資料庫的標題或日期不一致、但內文在這段時間內才驗證過，就先不重抓。
+ * 有些網站的列表標題本來就和內文標題不同（例如犯罪所、不動產系），沒有這個間隔會每輪都重抓、
+ * 永遠抓不完。要短於 MIN_SOURCE_INTERVAL_SECONDS（每日執行時一定已過，真的變更不會多等一天），
+ * 並長於 REVERIFY_WRITE_INTERVAL_SECONDS（重抓後才會更新 verified_at）。
+ */
+export const LIST_MISMATCH_COOLDOWN_SECONDS = 19 * 3600;
 
 function stripEllipsis(title: string): string {
   return title.replace(/(\.{3}|…)$/, "").trim();
 }
 
-/** 列表上的標題或日期跟資料庫不一致，代表官網改過，要重抓內文。 */
+/** 列表上的標題或日期跟資料庫不一致：官網可能改過，也可能列表標題本來就和內文不同。 */
 function changedOnList(item: ListItem, known: KnownRecord): boolean {
   if (known.title !== null && !known.title.includes(stripEllipsis(item.title))) return true;
   if (item.date && known.publishedAt !== null && taiwanDateToIso(item.date) !== known.publishedAt) return true;
@@ -39,11 +46,12 @@ export function selectDetails(
   const normal = Date.parse(nowIso) - config.reverifyAfterSeconds * 1000;
   const forced = reverifyBefore ? Date.parse(reverifyBefore) : Number.NEGATIVE_INFINITY;
   const staleBefore = Math.max(normal, Number.isNaN(forced) ? Number.NEGATIVE_INFINITY : forced);
+  const mismatchBefore = Date.parse(nowIso) - LIST_MISMATCH_COOLDOWN_SECONDS * 1000;
   const candidates: Candidate[] = [];
   for (const item of items) {
     const k = known.get(item.id);
     if (!k) candidates.push({ item, rank: 0, verifiedAt: "" });
-    else if (changedOnList(item, k)) candidates.push({ item, rank: 1, verifiedAt: k.verifiedAt });
+    else if (changedOnList(item, k) && Date.parse(k.verifiedAt) < mismatchBefore) candidates.push({ item, rank: 1, verifiedAt: k.verifiedAt });
     else if (Date.parse(k.verifiedAt) < staleBefore) candidates.push({ item, rank: 2, verifiedAt: k.verifiedAt });
   }
   candidates.sort((a, b) => a.rank - b.rank || a.verifiedAt.localeCompare(b.verifiedAt));
