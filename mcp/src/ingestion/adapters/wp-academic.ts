@@ -70,7 +70,8 @@ function rendered(text: string, origin: string) {
   };
 }
 
-// 中文系 posts 和 news 都是空陣列；獨立公告使用 page，持續更新的消息彙整頁另收為固定頁。
+// 中文系 posts 和 news 都是空陣列。公告在官網首頁連到的 /announcements-2/（Cool Timeline 外掛，REST 未開放），
+// 新公告由列表自動發現；下列 6 個獨立頁不在該列表，維持明列。校外消息彙整頁另收為固定頁。
 const clNotices = [8655, 8554, 7957, 7144, 5795, 5601];
 function restSite(unit: Exclude<Unit, "ee">): HtmlSite {
   const origin = origins[unit];
@@ -101,6 +102,84 @@ function restSite(unit: Exclude<Unit, "ee">): HtmlSite {
     parseDetail: (text) => rendered(text, origin),
   };
 }
+
+const clList = "/announcements-2/";
+const clListPage = /^\/announcements-2\/page\/([1-9]\d{0,2})\/$/;
+const clStory = /^\/timeline\/[A-Za-z0-9%_-]{1,800}\/$/;
+
+function clUrl(href: string | undefined) {
+  if (!href) return undefined;
+  try {
+    const url = new URL(href, origins.cl);
+    return url.hostname === new URL(origins.cl).hostname ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function fileName(url: URL) {
+  const name = url.pathname.split("/").pop() || url.pathname;
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+const clPages = restSite("cl");
+const cl: HtmlSite = {
+  ...clPages, listPath: clList, detailPath: "/timeline/", listCount: 2,
+  listRequest(page, index = 0) {
+    if (index === 1) return clPages.listRequest(page);
+    const path = page === 1 ? clList : `${clList}page/${page}/`;
+    return { method: "GET", path, target: path };
+  },
+  detailRequest(id, item) {
+    numberOf("cl", id);
+    if (!item?.path) return clPages.detailRequest(id);
+    if (!clStory.test(item.path)) drift("CL story path");
+    return { method: "GET", path: item.path, target: item.path };
+  },
+  detailUrl: (id, item) => (item?.path ? origins.cl + item.path : clPages.detailUrl(id)),
+  parseList(text, page = 1) {
+    if (/^\s*[[{]/.test(text)) return clPages.parseList(text, page);
+    const root = parse(text);
+    const stories = root.querySelectorAll(".ctl-story");
+    if (!stories.length) drift("CL stories");
+    const items: ListItem[] = [];
+    let external = 0;
+    for (const story of stories) {
+      const a = story.querySelector(".ctl-title a[href]");
+      const path = clUrl(a?.getAttribute("href"))?.pathname;
+      if (!a || !path || !clStory.test(path)) {
+        external++;
+        continue;
+      }
+      const id = /^ctl-story-([1-9]\d{0,6})$/.exec(story.getAttribute("id") ?? "")?.[1] ?? drift("CL story id");
+      const date = /^\d{4}-\d{2}-\d{2}$/.exec(story.querySelector(".story-date")?.text.trim() ?? "")?.[0] ?? drift("CL story date");
+      // 只有海報的公告，內文頁是空白的，海報只出現在列表。
+      const poster = clUrl(story.querySelector("a.ctl_glightbox[href]")?.getAttribute("href"));
+      items.push({
+        id: "cl" + id.padStart(7, "0"), title: a.text.trim(), date, path,
+        ...(poster ? { attachments: [{ name: fileName(poster), url: poster.href }] } : {}),
+      });
+    }
+    let totalPages = page;
+    for (const a of root.querySelectorAll(".ctl-pagination a[href]")) {
+      const n = clListPage.exec(clUrl(a.getAttribute("href"))?.pathname ?? "");
+      if (n) totalPages = Math.max(totalPages, Number(n[1]));
+    }
+    return { items, external, totalPages };
+  },
+  parseDetail(text, id) {
+    if (/^\s*\{/.test(text)) return clPages.parseDetail(text, id);
+    const article = parse(text).querySelector(`article#post-${numberOf("cl", id)}`) ?? drift("CL story");
+    const title = article.querySelector(".entry-title")?.text.trim();
+    const body = article.querySelector(".post-content");
+    if (!title || !body) drift("CL story title/content");
+    return { title, date: "", bodyHtml: content(body), attachments: attachments(body, origins.cl) };
+  },
+};
 
 const ee: HtmlSite = {
   origin: origins.ee, listPath: "/", detailPath: "/", listCount: eeLists.length,
@@ -161,7 +240,7 @@ function htmlPage(html: string, selector: string, fallback?: string) {
   return { title, bodyHtml: content(body) };
 }
 
-export const newsSites = { cl: restSite("cl"), fach: restSite("fach"), ipug: restSite("ipug"), ee };
+export const newsSites = { cl, fach: restSite("fach"), ipug: restSite("ipug"), ee };
 export const pageParsers = {
   cl: (text: string) => rendered(text, origins.cl),
   ipug: (text: string) => rendered(text, origins.ipug),
@@ -198,9 +277,17 @@ function policy(unit: Unit, news: boolean, fetch: FetchPolicy) {
     if (news) Object.assign(queryRules[rest], { per_page: /^100$/, offset: /^\d{1,5}$/ });
     if (news && unit === "cl") queryRules[rest].include = new RegExp(`^${clNotices.join(",")}$`);
   }
+  const clNews = unit === "cl" && news;
+  if (clNews) entrypoints.push(clList);
   return {
-    allowedPathPrefixes: unit === "ee" ? [] : entrypoints, entrypoints, queryRules,
-    fetch: { ...fetch, methods: ["GET" as const], acceptedContentTypes: [html ? "text/html" : "application/json"] },
+    allowedPathPrefixes: unit === "ee" ? [] : clNews ? [...entrypoints, "/timeline/"] : entrypoints, entrypoints, queryRules,
+    ...(clNews ? { pathRules: [clListPage, clStory] } : {}),
+    fetch: {
+      ...fetch, methods: ["GET" as const],
+      // 中文系主機間歇回 500（2026-12-30 實測約兩成），下一次請求就恢復。
+      ...(unit === "cl" ? { retriesOn500: 3 } : {}),
+      acceptedContentTypes: clNews ? ["application/json", "text/html"] : [html ? "text/html" : "application/json"],
+    },
   };
 }
 

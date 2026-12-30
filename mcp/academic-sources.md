@@ -7,7 +7,7 @@ AIA 目錄共 63 個單位，MCP 設有 58 個單位的公告、63 個單位的�
 | 官網 | AIA → MCP | 抓取方式 |
 |---|---|---|
 | [人文學院](https://new.ntpu.edu.tw/humanities) | coh → humanities | Strapi 公告、內容頁、檔案庫 |
-| [中國文學系](https://www.cl.ntpu.edu.tw/) | cl → cl | WordPress 公告頁與固定頁 |
+| [中國文學系](https://www.cl.ntpu.edu.tw/) | cl → cl | HTML 公告列表、WordPress 獨立公告頁與固定頁 |
 | [歷史學系](https://history.ntpu.edu.tw/) | history → history | PHP |
 | [應用外語學系](https://www.dafl.ntpu.edu.tw/) | dafl → dafl | PHP |
 | [民俗藝術與文化資產研究所](https://fach.ntpu.edu.tw/) | fach → fach | WordPress 文章與 HTML 固定頁 |
@@ -21,7 +21,10 @@ AIA 目錄共 63 個單位，MCP 設有 58 個單位的公告、63 個單位的�
 
 - 各單位使用 `<MCP 代碼>-announcements`、`<MCP 代碼>-site-pages`。另有 `humanities-documents`。
 - GMBA 在商學院與永續創新國際學院共用既有來源，不重複匯入。SHM 是 AIAM 舊稱；華語中心 clc 與語言中心 lc 為不同單位。
-- 中文系文章列表為空，改讀 6 個已確認的公告頁與消息彙整頁。新獨立公告若未登在彙整頁，需要更新 `wp-academic.ts` 的 `clNotices`。各站固定頁也採明列清單。
+- 中文系的 WordPress `posts`、`news` 為空。公告讀官網首頁連到的 `/announcements-2/`（2026-12-30 為 6 頁 51 則），依分頁自動發現新公告；
+  只有海報的公告內文頁是空白，海報以附件連結保留，圖中文字未擷取。另明列 6 個不在該列表的獨立頁（`wp-academic.ts` 的 `clNotices`），
+  日後若再出現不在列表上的獨立頁，仍需人工補登。`/news-al/` 彙整的是校外活動，收為固定頁。各站固定頁也採明列清單。
+- 中文系主機會間歇回 HTTP 500（同日實測約兩成），只有這兩個來源設定最多重試 3 次（`retriesOn500`）；403、429、逾時不重試。
 - 連結不等於已擷取附件全文。沿用既有附件來源限制，不新增未提供的人工法規或 FAQ。
 
 ## 本機驗證
@@ -35,7 +38,8 @@ AIA_LIVE_ACADEMIC=1 ./node_modules/.bin/vitest run tests/integration/academic-co
 ```
 
 一般測試使用模擬資料驗證匯入及 MCP 搜尋、詳情與出處。第三行才讀取真實官網，抽查各來源首個請求及 HTML 公告首筆內文，不寫入 D1/R2。
-本機抽測 23/25 通過，民藝所兩個來源連線逾時。可在可連線環境重測：
+本機抽測 23/25 通過，民藝所兩個來源連線逾時
+（2026-12-30 複測相同：DNS 指向 Sucuri 防護服務，80 與 443 埠的 TCP 連線都逾時，並非 403）。可在可連線環境重測：
 
 ```sh
 AIA_LIVE_ACADEMIC=1 ./node_modules/.bin/vitest run tests/integration/academic-coverage.test.ts -t 'samples fach-'

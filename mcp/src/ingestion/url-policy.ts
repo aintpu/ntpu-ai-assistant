@@ -209,6 +209,8 @@ export function validateSourceDefinition(source: SourceDefinition): void {
   }
   if (f.methods.length === 0 || f.methods.some((m) => m !== "GET" && m !== "POST")) fail("methods invalid");
   if (!(f.minIntervalMs >= 0 && f.minIntervalMs <= 10_000)) fail("minIntervalMs out of range");
+  const retries = f.retriesOn500 ?? 0;
+  if (!Number.isInteger(retries) || retries < 0 || retries > 3) fail("retriesOn500 out of range");
   for (const rule of source.pathRules ?? []) {
     if (!rule.source.startsWith("^") || !rule.source.endsWith("$")) fail("path rule must be anchored");
     if (rule.flags.includes("g") || rule.flags.includes("y")) fail("path rule must not be global or sticky");

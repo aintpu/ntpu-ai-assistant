@@ -15,6 +15,11 @@ export interface FetchPolicy {
   maxRedirects: number;
   /** 同一來源兩個請求之間至少間隔多久（對學校網站保持禮貌）。 */
   minIntervalMs: number;
+  /**
+   * 官網回 HTTP 500 時最多再試幾次（預設 0）。每次重試一樣等 minIntervalMs、一樣計入請求上限。
+   * 只用在主機本身會間歇出錯的來源；403、429、逾時等一律不重試。
+   */
+  retriesOn500?: number;
 }
 
 /** 某個 entrypoint 允許的查詢參數，每個參數都必須完全符合對應的格式。 */
