@@ -901,8 +901,9 @@ const WEB_SOURCES: SourceDefinition[] = [
       kind: "attachments",
       maxPerRun: 40,
       maxOcrPerRun: 15,
-      maxScannedPerRun: 3,
-      maxOcrPagesPerPdf: 10,
+      // Worker 記憶體上限 128 MB；2026-12-30 實測掃描 PDF 取 1 頁 69 MB、2 頁 101 MB、3 頁 126 MB（使用者同意壓低）
+      maxScannedPerRun: 1,
+      maxOcrPagesPerPdf: 2,
       ocrModel: "@cf/mistralai/mistral-small-3.1-24b-instruct",
     },
     entityType: "attachment",
