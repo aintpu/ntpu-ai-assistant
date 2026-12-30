@@ -114,6 +114,17 @@ MCP_ONLY_OFFICES = {
             "通訊系招生", "通訊系公告", "通訊系課程", "通訊系專題", "通訊系實驗室")),
     "ccs": ("企業永續發展研究中心", "Center for Corporate Sustainability",
             ("企業永續發展研究中心", "企業永續發展中心", "企業永續中心", "seed評鑑", "seed 評鑑", "臺灣永續投資調查", "台灣永續投資調查")),
+    # 2026-12-30 加入（使用者指定）：師資培育中心與校級研究中心
+    "tec": ("師資培育中心", "Teacher Education Center",
+            ("師資培育中心", "師培中心", "師培", "師資培育", "教育學程", "教程甄選", "教育實習", "加科登記", "師資生", "教師證", "師培學會", "雙語教學次專長", "教師資格考")),
+    "cgcss": ("全球變遷與永續科學研究中心", "Center for Global Change and Sustainability Science",
+              ("全球變遷與永續科學研究中心", "全球變遷與永續科學", "全球變遷研究中心", "全球變遷中心", "永續科學研究中心", "sasb專欄", "cdp專欄", "djsi專欄")),
+    "pubfin": ("財政暨金融研究中心", "Public Finance and Finance Research Center",
+               ("財政暨金融研究中心", "財政暨金融", "財政金融研究中心", "財政暨金融中心", "國庫賦稅組", "銀行保險組", "證券暨期貨組", "國際租稅金融組")),
+    "haishan": ("海山學研究中心", "Haishan Studies Research Center",
+                ("海山學研究中心", "海山學", "海山研究中心", "海山學中心", "三鶯走路節", "陶藝師的技藝與記憶", "臺北州檔案")),
+    "ai4x": ("跨域人工智慧前瞻研究中心", "Research Center for Cross-Disciplinary AI (AI4X)",
+             ("跨域人工智慧前瞻研究中心", "跨域人工智慧", "人工智慧前瞻研究中心", "ai4x", "ai4x中心", "ai前瞻中心")),
 }
 MCP_ONLY_OFFICE_NAMES = {code: spec[0] for code, spec in MCP_ONLY_OFFICES.items()}
 

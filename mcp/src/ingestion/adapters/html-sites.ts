@@ -72,7 +72,7 @@ function stripSession(href: string): string {
 }
 
 /** 內文裡的檔案連結與附件區：只保留同站或 https 的檔案網址。 */
-function collectFiles(
+export function collectFiles(
   anchors: HTMLElement[],
   base: string,
   nameOf: (a: HTMLElement) => string,
@@ -99,7 +99,7 @@ function collectFiles(
   return out;
 }
 
-function required<T>(value: T | null | undefined, what: string): T {
+export function required<T>(value: T | null | undefined, what: string): T {
   if (value === null || value === undefined || value === "") {
     throw new IngestionError("PARSER_DRIFT", `page structure changed: ${what} not found`);
   }
@@ -1103,9 +1103,10 @@ function wpJson(text: string, what: string): unknown {
 
 /** 文章或頁面的內文：去掉版面編輯器夾帶的 style／script。 */
 function wpBody(rendered: string): string {
-  const root = dom(rendered);
+  // 舊版 Visual Composer 沒展開的短代碼（海山學研究中心）：vc_raw_html 是編碼過的版面程式碼，整段拿掉
+  const root = dom(rendered.replace(/\[vc_raw_html[^\]]*\][^[]*\[\/vc_raw_html\]/g, ""));
   for (const el of root.querySelectorAll("style, script, noscript")) el.remove();
-  return root.innerHTML;
+  return root.innerHTML.replace(/\[\/?vc_[^\]]*\]/g, "");
 }
 
 const wpTitle = (item: WpItem): string => clean(htmlToText(item.title?.rendered ?? ""));
@@ -1696,6 +1697,8 @@ export const COLLEGE_SITES = {
   // 2026-11-03 加入（使用者指定）：碩士在職專班 IEMBA、金融科技暨綠色金融研究中心（商學院網站的 /fintech/ 子目錄）
   iemba: { origin: "https://iemba.ntpu.edu.tw", idParam: "id", idPrefix: "i", pagePrefix: "iembap", listPath: "/index.php", firstNumber: 1 },
   fintech: { origin: "https://www.aacsb.ntpu.edu.tw", basePath: "/fintech", idParam: "id", idPrefix: "f", pagePrefix: "fintechp", listPath: "/fintech/index.php", firstNumber: 1 },
+  // 2026-12-30 加入：全球變遷與永續科學研究中心（列表解析見 centers.ts）
+  cgcss: { origin: "https://cgcss.ntpu.edu.tw", idParam: "id", idPrefix: "cgcss", pagePrefix: "cgcssp", listPath: "/page.php", listQuery: { id: "228", ids: "1" }, firstNumber: 1 },
 } as const satisfies Record<string, CollegeSiteSpec>;
 
 export type CollegeSiteKey = keyof typeof COLLEGE_SITES;

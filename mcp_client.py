@@ -45,6 +45,7 @@ DEPT_TO_MCP_UNIT = {
     "copa": "public-affairs", "pa": "pa", "finc": "finc", "rebe": "rebe", "up": "up", "inrm": "inrm",
     # 電機資訊學院（new.ntpu.edu.tw/computer-science）、資訊工程學系、通訊工程學系
     "coecs": "computer-science", "csie": "csie", "ce": "ce", "ee": "ee",
+    "tec": "tec", "cgcss": "cgcss", "pubfin": "pubfin", "haishan": "haishan", "ai4x": "ai4x",
 }
 
 
@@ -104,6 +105,11 @@ DEPT_TO_MCP_RECORD_UNITS = {
     "csie": (None, None),
     "ce": (None, None),
     "ee": (None, None),
+    "tec": (None, None),
+    "cgcss": (None, None),
+    "pubfin": (None, None),
+    "haishan": (None, None),
+    "ai4x": (None, None),
 }
 
 
@@ -152,6 +158,7 @@ DEPT_TO_MCP_PAGE_UNIT = {
     "colaw": "law", "law": "lawdept",
     "copa": "public-affairs", "pa": "pa", "finc": "finc", "rebe": "rebe", "up": "up", "inrm": "inrm",
     "coecs": "computer-science", "csie": "csie", "ce": "ce", "ee": "ee",
+    "tec": "tec", "cgcss": "cgcss", "pubfin": "pubfin", "haishan": "haishan", "ai4x": "ai4x",
 }
 
 
