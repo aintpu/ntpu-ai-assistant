@@ -1,6 +1,6 @@
 # 實驗室執行手冊：12 個學術單位 staging 部署、匯入與驗收
 
-- 分支 `codex/academic-units-12`，部署分支最新版本（須包含 `main` 的 `59b50b4`），[Draft PR #123](https://github.com/aintpu/ntpu-ai-assistant/pull/123)
+- 分支 `codex/academic-units-12`，部署分支最新版本（須包含 `main` 的 `0fac239`），[Draft PR #123](https://github.com/aintpu/ntpu-ai-assistant/pull/123)
 - 只動 staging：`ntpu-aia-ingest-staging`、`ntpu-aia-mcp-staging`、D1 `ntpu-aia-canonical-staging`、R2 `ntpu-aia-raw-staging`
 - 需要：Linux 或 macOS、Node.js 22、git、curl，以及可存取 `aintpu` Cloudflare 帳號的 Wrangler 登入
 
@@ -20,13 +20,13 @@
 ```bash
 git clone --branch codex/academic-units-12 https://github.com/aintpu/ntpu-ai-assistant.git ntpu-aia-academic-12
 cd ntpu-aia-academic-12/mcp
-git merge-base --is-ancestor 59b50b4 HEAD && git log -1 --oneline
+git merge-base --is-ancestor 0fac239 HEAD && git log -1 --oneline
 node -v
 npm ci
 npm run check
 ```
 
-預期：Node 為 v22；測試 350 項通過、25 項略過。若 `git merge-base` 那行沒有印出版本，代表程式是舊的，先 `git pull`。
+預期：Node 為 v22；測試 355 項通過、25 項略過。若 `git merge-base` 那行沒有印出版本，代表程式是舊的，先 `git pull`。
 
 ## 1. 確認帳號與權限（唯讀）
 

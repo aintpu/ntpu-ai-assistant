@@ -952,7 +952,79 @@
       "note": "不可歸教務處"
     },
     {
-      "id": "R119",
+      "id": "R136",
+      "question": "教育學程甄選什麼時候報名？",
+      "accept": [
+        "tec"
+      ],
+      "note": "不可歸教務處"
+    },
+    {
+      "id": "R137",
+      "question": "師資培育中心加科登記怎麼申請？",
+      "accept": [
+        "tec"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R138",
+      "question": "教育實習要具備哪些資格？",
+      "accept": [
+        "tec"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R139",
+      "question": "全球變遷與永續科學研究中心的主任是誰？",
+      "accept": [
+        "cgcss"
+      ],
+      "note": "不可歸企業永續發展研究中心或永續辦公室"
+    },
+    {
+      "id": "R140",
+      "question": "財政暨金融研究中心有哪些組別？",
+      "accept": [
+        "pubfin"
+      ],
+      "note": "不可歸財政學系或金融系"
+    },
+    {
+      "id": "R141",
+      "question": "海山學研究中心在做什麼研究？",
+      "accept": [
+        "haishan"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R142",
+      "question": "三鶯走路節是什麼活動？",
+      "accept": [
+        "haishan"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R143",
+      "question": "AI4X中心提供哪些AI服務？",
+      "accept": [
+        "ai4x"
+      ],
+      "note": "不可歸資訊中心"
+    },
+    {
+      "id": "R144",
+      "question": "跨域人工智慧前瞻研究中心怎麼申請產學合作？",
+      "accept": [
+        "ai4x"
+      ],
+      "note": "不可歸研發處"
+    },
+    {
+      "id": "R145",
       "question": "人文學院院長是誰？",
       "accept": [
         "coh"
@@ -960,7 +1032,7 @@
       "note": ""
     },
     {
-      "id": "R120",
+      "id": "R146",
       "question": "中文系有哪些專任教師？",
       "accept": [
         "cl"
@@ -968,7 +1040,7 @@
       "note": ""
     },
     {
-      "id": "R121",
+      "id": "R147",
       "question": "歷史系碩士班有哪些必修課？",
       "accept": [
         "history"
@@ -976,7 +1048,7 @@
       "note": ""
     },
     {
-      "id": "R122",
+      "id": "R148",
       "question": "應外系有哪些專任老師？",
       "accept": [
         "dafl"
@@ -984,7 +1056,7 @@
       "note": ""
     },
     {
-      "id": "R123",
+      "id": "R149",
       "question": "民俗藝術與文化資產研究所如何申請入學？",
       "accept": [
         "fach"
@@ -992,7 +1064,7 @@
       "note": ""
     },
     {
-      "id": "R124",
+      "id": "R150",
       "question": "ICSI 有哪些英語學位學程？",
       "accept": [
         "icsi"
@@ -1000,7 +1072,7 @@
       "note": ""
     },
     {
-      "id": "R125",
+      "id": "R151",
       "question": "IPUG 的入學申請需要哪些文件？",
       "accept": [
         "ipug"
@@ -1008,7 +1080,7 @@
       "note": ""
     },
     {
-      "id": "R126",
+      "id": "R152",
       "question": "AIAM 的課程有哪些？",
       "accept": [
         "aiam"
@@ -1016,7 +1088,7 @@
       "note": ""
     },
     {
-      "id": "R127",
+      "id": "R153",
       "question": "SSDM 獎助學金如何申請？",
       "accept": [
         "ssdm"
@@ -1024,7 +1096,7 @@
       "note": ""
     },
     {
-      "id": "R128",
+      "id": "R154",
       "question": "ITCSL 的畢業資格是什麼？",
       "accept": [
         "itcsl"
@@ -1032,7 +1104,7 @@
       "note": ""
     },
     {
-      "id": "R129",
+      "id": "R155",
       "question": "華語中心的華語課程怎麼報名？",
       "accept": [
         "clc"
@@ -1040,7 +1112,7 @@
       "note": ""
     },
     {
-      "id": "R130",
+      "id": "R156",
       "question": "電機學系有哪些實驗室？",
       "accept": [
         "ee"
@@ -1048,7 +1120,7 @@
       "note": ""
     },
     {
-      "id": "R131",
+      "id": "R157",
       "question": "SHM 更名後的課程有哪些？",
       "accept": [
         "aiam"
@@ -1056,7 +1128,7 @@
       "note": "舊稱 SHM 歸 AIAM"
     },
     {
-      "id": "R132",
+      "id": "R158",
       "question": "GMBA 的招生條件是什麼？",
       "accept": [
         "gmba"
@@ -1064,7 +1136,7 @@
       "note": ""
     },
     {
-      "id": "R133",
+      "id": "R159",
       "question": "CLC 的課程如何註冊？",
       "accept": [
         "clc"
@@ -1072,7 +1144,7 @@
       "note": "華語中心不是語言中心"
     },
     {
-      "id": "R134",
+      "id": "R160",
       "question": "電機資訊學院電機系的專任師資有哪些？",
       "accept": [
         "ee"
@@ -1080,7 +1152,7 @@
       "note": "指名學系優先"
     },
     {
-      "id": "R135",
+      "id": "R161",
       "question": "永續創新國際學院的 GMBA 有哪些課程？",
       "accept": [
         "gmba"

@@ -85,6 +85,11 @@ class QueryDomain(str, Enum):
     ITCSL = "ITCSL"  # 創新華語文教學學士學位學程
     CLC = "CLC"  # 華語中心
     EE = "EE"  # 電機工程學系
+    TEC = "TEC"  # 師資培育中心
+    CGCSS = "CGCSS"  # 全球變遷與永續科學研究中心
+    PUBFIN = "PUBFIN"  # 財政暨金融研究中心
+    HAISHAN = "HAISHAN"  # 海山學研究中心
+    AI4X = "AI4X"  # 跨域人工智慧前瞻研究中心
     OTHER = "OTHER"
 
 

@@ -53,7 +53,7 @@ class AddedOfficeTests(unittest.TestCase):
 
     def test_catalog_contract_and_state(self):
         self.assertEqual(set(FAQ_OFFICES), FAQ_UNITS)
-        self.assertEqual(len(VALID_OFFICES), 63)
+        self.assertEqual(len(VALID_OFFICES), 68)
         for code, (zh, en, _) in {**FAQ_OFFICES, **MCP_ONLY_OFFICES}.items():
             with self.subTest(code=code):
                 self.assertEqual(OFFICE_NAMES[code], zh)
@@ -65,9 +65,9 @@ class AddedOfficeTests(unittest.TestCase):
 
     def test_academic_routing_cases_offline(self):
         cases = json.loads((ROOT / 'evaluate/routing_cases.json').read_text())['cases']
-        ids = {f'R{i}' for i in range(116, 136)}
+        ids = {f'R{i}' for i in range(145, 162)}
         selected = [case for case in cases if case['id'] in ids]
-        self.assertEqual(len(selected), 20)
+        self.assertEqual(len(selected), 17)
         for case in selected:
             with self.subTest(case=case['id']):
                 result = run_scope_guardrail(case['question'], {}, unavailable, retries=0)

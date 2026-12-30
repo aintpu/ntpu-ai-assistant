@@ -5,7 +5,7 @@ import { validateSourceDefinition } from "./url-policy";
 import { ATTACHMENT_HOST, ATTACHMENT_PATH } from "./adapters/attachments";
 import { MIS_POST_PATH, MODULE_CMS_QUERY, RPAGE_DETAIL_PATH, SOC_NEWS_PATH, FINC_LISTS, PA_LISTS, PA_DETAIL_PATHS, REBE_LISTS, REBE_DETAIL_PATHS, CSIE_LISTS, CE_LISTS, WP_PATH } from "./adapters/html-sites";
 import { OFFICIALS } from "./officials";
-import type { FetchPolicy, PersonalDataGuard, SourceDefinition } from "./types";
+import type { AdapterConfig, FetchPolicy, PersonalDataGuard, SourceDefinition } from "./types";
 
 const USER_AGENT = "NTPU-AIA-Ingestion/0.1 (+https://aia.ntpu.ai/about)";
 
@@ -490,6 +490,128 @@ function collegeDeptSources(d: (typeof COLLEGE_DEPTS)[number]): SourceDefinition
 
 const DAILY = { schedule: "daily", maxStalenessSeconds: 48 * 60 * 60 };
 
+// ── 師資培育中心與校級研究中心（使用者 2026-12-30 指定）────────────────────────────────
+
+/** 師資培育中心 cus-page.php 的 slug：選單頁與文章頁。不收無障礙聲明、隱私權與資安政策。 */
+const TEC_SLUGS = [
+  1, 107, 2, 44, 45, 46, 92, 47, 93, 49, 50, 60, 51, 52, 53, 54, 66, 82, 94, 97, 100, 103, 104, 105, 106,
+  68, 69, 70, 71, 95, 96, 98, 99, 101, 102, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128,
+];
+/** 頁面本身的標題不足以辨識的，改用選單名稱。 */
+const TEC_TITLES: Record<number, string> = { 66: "實習問答" };
+const TEC_PAGES = [
+  ...TEC_SLUGS.map((n) => ({ path: "/cus-page.php", query: { slug: String(n) }, ...(TEC_TITLES[n] ? { title: TEC_TITLES[n] } : {}) })),
+  { path: "/cus-page.php", query: { slug: "contact" } },
+  { path: "/member.php" },
+  ...[1, 2, 3, 4, 5].map((n) => ({ path: "/download-list.php", query: { page: String(n) }, title: `師資培育中心表單下載（第 ${n} 頁）` })),
+];
+
+/** about3-5 的頁面標題誤植為國際租稅金融組，改用選單名稱。 */
+const PUBFIN_PAGES = "about1 about2 about3-1 about3-2 about3-3 about3-4 about3-5 about3-6 about4 law member achi course act contact"
+  .split(" ")
+  .map((p) => ({ path: `/${p}.html`, ...(p === "about3-5" ? { title: "社會安全組" } : {}) }));
+
+/** 財政暨金融研究中心的公告頁。靜態網站，最近一則是 2020 年；網站新增公告時要在這裡登記。 */
+const PUBFIN_NEWS = "20141008 20141106 20150422 20150827 20160527 20160616 20161210 20170122-1 20170122-2 20170602-1 20170602 20170912-1 20170912 20170926 20201111"
+  .split(" ")
+  .map((d) => `/news_${d}.html`);
+
+const AI4X_PAGES = "index objectives positioning organization members services projects facilities roadmap aiservices resources contact"
+  .split(" ")
+  .map((p) => ({ path: `/zh/${p}.html`, ...(p === "index" ? { title: "跨域人工智慧前瞻研究中心（AI4X）首頁" } : {}) }));
+
+/** 海山學研究中心頁面編號：不收首頁、測試頁、動畫展示與只有連結的選單頁。 */
+const HAISHAN_PAGE_IDS = [3343, 3114, 3091, 2279, 2087, 1064, 849, 909, 907, 905, 903, 787, 785, 783, 781, 779, 777, 767, 764, 760, 758, 751, 754];
+
+function centerSources(): SourceDefinition[] {
+  const pair = (
+    unit: string,
+    origin: string,
+    common: Pick<SourceDefinition, "homepageUrl" | "newsUrlBase">,
+    news: Pick<SourceDefinition, "allowedPathPrefixes" | "entrypoints" | "queryRules" | "pathRules" | "fetch"> & { site: Extract<AdapterConfig, { kind: "html-news" }>["site"] },
+    pages: Pick<SourceDefinition, "allowedPathPrefixes" | "entrypoints" | "queryRules" | "pathRules" | "fetch"> & { adapter: Extract<AdapterConfig, { kind: "html-pages" }> },
+  ): SourceDefinition[] => {
+    const { site, ...newsRules } = news;
+    const { adapter, ...pageRules } = pages;
+    const base = { sourceUnit: unit, sourceType: "official_web" as const, trustLevel: "official" as const, origin, enabled: true, freshness: DAILY, ...common };
+    return [
+      {
+        ...base,
+        ...newsRules,
+        id: `${unit}-announcements`,
+        parser: "html-news",
+        adapter: { kind: "html-news", site, maxDetailsPerRun: 60, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+        entityType: "announcement",
+      },
+      { ...base, ...pageRules, id: `${unit}-site-pages`, parser: "html-pages", adapter, entityType: "page" },
+    ];
+  };
+  const get: FetchPolicy = { ...HTML_FETCH, methods: ["GET"] };
+  const json: FetchPolicy = { ...get, acceptedContentTypes: ["application/json"] };
+  const home = (origin: string) => ({ homepageUrl: `${origin}/`, newsUrlBase: origin });
+  const paths = (list: { path: string }[]) => [...new Set(list.map((p) => p.path))];
+
+  const tec = "https://tec.ntpu.edu.tw";
+  const tecNews = ["/announcement-list.php", "/announcement-detail.php"];
+  const cgcss = "https://cgcss.ntpu.edu.tw";
+  const pubfin = "https://www.pubfin.ntpu.edu.tw";
+  const haishan = "https://haishan.ntpu.edu.tw";
+  const wp = { allowedPathPrefixes: [WP_PATH], entrypoints: [WP_PATH], queryRules: { [WP_PATH]: WP_QUERY } };
+  const ai4x = "https://ai4x.ntpu.edu.tw";
+
+  return [
+    ...pair(
+      "tec",
+      tec,
+      home(tec),
+      { site: "tec-php", allowedPathPrefixes: tecNews, entrypoints: tecNews, queryRules: { "/announcement-list.php": { page: /^\d{1,3}$/ }, "/announcement-detail.php": { id: /^\d{1,7}$/ } }, fetch: get },
+      {
+        allowedPathPrefixes: paths(TEC_PAGES),
+        entrypoints: paths(TEC_PAGES),
+        queryRules: { "/cus-page.php": { slug: /^(\d{1,4}|contact)$/ }, "/download-list.php": { page: /^\d{1,2}$/ } },
+        fetch: get,
+        adapter: { kind: "html-pages", site: "tec", pages: TEC_PAGES },
+      },
+    ),
+    ...pair(
+      "cgcss",
+      cgcss,
+      home(cgcss),
+      // 公告列表頁含內嵌圖片，約 2.7 MB
+      { site: "cgcss-php", allowedPathPrefixes: ["/page.php", "/view.php"], entrypoints: ["/page.php", "/view.php"], queryRules: { "/page.php": { id: /^228$/, ids: /^1$/ }, "/view.php": { id: /^[A-Za-z0-9+/]{2,16}={0,2}$/ } }, fetch: { ...COLLEGE_NEWS_FETCH, methods: ["GET"] } },
+      {
+        allowedPathPrefixes: ["/page.php"],
+        entrypoints: ["/page.php"],
+        queryRules: { "/page.php": { id: /^\d{1,3}$/, ids: /^1$/ } },
+        fetch: get,
+        adapter: { kind: "html-pages", site: "cgcss", groups: [1, 97, 232, 233, 236, 250, 269] },
+      },
+    ),
+    ...pair(
+      "pubfin",
+      pubfin,
+      home(pubfin),
+      { site: "pubfin-html", allowedPathPrefixes: ["/news.html", "/event.html", ...PUBFIN_NEWS], entrypoints: ["/news.html", "/event.html", ...PUBFIN_NEWS], fetch: get },
+      { allowedPathPrefixes: paths(PUBFIN_PAGES), entrypoints: paths(PUBFIN_PAGES), fetch: get, adapter: { kind: "html-pages", site: "pubfin", pages: PUBFIN_PAGES } },
+    ),
+    ...pair(
+      "haishan",
+      haishan,
+      home(haishan),
+      // 舊版 WordPress 不支援 _fields，文章列表一頁約 2.3 MB
+      { site: "haishan-wp", ...wp, fetch: { ...json, maxResponseBytes: 8 * 1024 * 1024 } },
+      { ...wp, fetch: json, adapter: { kind: "html-pages", site: "wp", pages: wpPages(HAISHAN_PAGE_IDS) } },
+    ),
+    ...pair(
+      "ai4x",
+      ai4x,
+      home(ai4x),
+      { site: "ai4x-html", allowedPathPrefixes: ["/assets/data/news.zh.json", "/zh/news/"], entrypoints: ["/assets/data/news.zh.json"], pathRules: [/^\/zh\/news\/[a-z0-9-]{1,120}\.html$/], fetch: { ...get, acceptedContentTypes: ["text/html", "application/json"] } },
+      { allowedPathPrefixes: paths(AI4X_PAGES), entrypoints: paths(AI4X_PAGES), fetch: get, adapter: { kind: "html-pages", site: "ai4x", pages: AI4X_PAGES } },
+    ),
+  ];
+}
+
 function moduleCmsSources(unit: string, origin: string, site: "sw-module" | "crm-module", pages: Record<string, string>[]): SourceDefinition[] {
   const common = { sourceUnit: unit, sourceType: "official_web" as const, trustLevel: "official" as const, origin, enabled: true, fetch: { ...HTML_FETCH, methods: ["GET" as const] }, freshness: DAILY };
   return [
@@ -680,6 +802,11 @@ export const UNIT_NAMES: Record<string, string> = {
   csie: "資訊工程學系",
   ce: "通訊工程學系",
   ee: "電機工程學系",
+  tec: "師資培育中心",
+  cgcss: "全球變遷與永續科學研究中心",
+  pubfin: "財政暨金融研究中心",
+  haishan: "海山學研究中心",
+  ai4x: "跨域人工智慧前瞻研究中心",
 };
 
 /**
@@ -1398,6 +1525,7 @@ const WEB_SOURCES: SourceDefinition[] = [
     };
   }),
   ...wpSources("up", "https://urbanplanning.ntpu.edu.tw", "up-wp", UP_PAGE_IDS),
+  ...centerSources(),
   ...wpSources("inrm", "https://inrm.ntpu.edu.tw", "inrm-wp", INRM_PAGE_IDS),
   {
     // 不動產系：公告七類與招生、學生、成果專區列表（GET npage 翻頁），內文 <區>_in.jsp

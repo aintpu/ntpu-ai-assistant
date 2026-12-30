@@ -1,3 +1,4 @@
+import { CENTER_SITES } from "./centers";
 import { IngestionError } from "../../shared/errors";
 import { AnnouncementSchema } from "../../shared/schemas";
 import { personalDataReason } from "../personal-data";
@@ -5,6 +6,8 @@ import type { HtmlNewsConfig, SourceDefinition } from "../types";
 import { bodyText, clean, HTML_SITES, taiwanDateToIso, type HtmlSite, type ListItem } from "./html-sites";
 import type { Adapter, AdapterRecord, KnownRecord, Step, StepOutcome } from "./types";
 import { decodeUtf8 } from "./types";
+
+const SITES = { ...HTML_SITES, ...CENTER_SITES };
 
 /** 列表最多翻幾頁（語言中心目前約 73 頁）。 */
 const MAX_LIST_PAGES = 200;
@@ -129,7 +132,7 @@ export const htmlNewsAdapter: Adapter = {
   start(source) {
     if (source.adapter.kind !== "html-news") throw new IngestionError("INTERNAL_ERROR", "wrong adapter");
     const config = source.adapter;
-    const site = HTML_SITES[config.site];
+    const site = SITES[config.site];
     const listed = new Map<string, ListItem>();
 
     const listCount = site.listCount ?? 1;

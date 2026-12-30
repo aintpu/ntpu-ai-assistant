@@ -4,7 +4,7 @@
 從「人工 commit 的 Markdown」逐步改成「排程自動抓官網 → 有版本紀錄的資料庫 → MCP 查詢工具」。
 
 這個資料夾從規格建議的**第一條 vertical slice**（研發處公告）開始，驗證通過後擴充到
-[63 個單位](academic-sources.md)（清單在 `src/ingestion/source-registry.ts`）：
+[68 個單位](academic-sources.md)（清單在 `src/ingestion/source-registry.ts`）：
 
 ```text
 學校 API、系所網站及人工整理檔

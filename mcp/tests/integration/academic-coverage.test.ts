@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { adapterFor } from "../../src/ingestion/adapters";
+import { CENTER_SITES } from "../../src/ingestion/adapters/centers";
 import { HTML_SITES } from "../../src/ingestion/adapters/html-sites";
 import { fetchSource } from "../../src/ingestion/fetch-source";
 import { enabledSources, getSource, sourceUnits } from "../../src/ingestion/source-registry";
@@ -52,7 +53,7 @@ describe.runIf(process.env.AIA_LIVE_ACADEMIC === "1")("public academic sources",
     if (!step) throw Error("No first request");
     const bytes = await read(step.request);
     if (source.adapter.kind === "html-news") {
-      const site = HTML_SITES[source.adapter.site];
+      const site = { ...HTML_SITES, ...CENTER_SITES }[source.adapter.site];
       const [item] = site.parseList(new TextDecoder().decode(bytes), 1).items;
       if (!item) throw Error("No news in first list");
       const detail = await read(site.detailRequest(item.id,item));

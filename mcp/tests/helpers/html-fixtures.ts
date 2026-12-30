@@ -400,7 +400,7 @@ export class FakeSites {
       }
       return html(page("系所簡介", `<section class="text_area"><p>${"不動產與城鄉環境學系介紹。".repeat(10)}</p></section>`));
     }
-    if (url.hostname === "urbanplanning.ntpu.edu.tw" || url.hostname === "inrm.ntpu.edu.tw") {
+    if (url.hostname === "urbanplanning.ntpu.edu.tw" || url.hostname === "inrm.ntpu.edu.tw" || url.hostname === "haishan.ntpu.edu.tw") {
       // WordPress REST：文章兩篇；頁面依編號回同一份內容
       const route = url.searchParams.get("rest_route") ?? "";
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json; charset=UTF-8" } });
@@ -410,7 +410,7 @@ export class FakeSites {
       const post = /^\/wp\/v2\/posts\/(\d+)$/.exec(route);
       if (post) return json({ id: Number(post[1]), date: "2026-11-02T10:00:00", title: { rendered: `研究所公告 ${post[1]}` }, content: { rendered: "<p>研究所公告內文。</p><style>.x{}</style>" }, link: `${url.origin}/?p=${post[1]}` });
       const pg = /^\/wp\/v2\/pages\/(\d+)$/.exec(route);
-      if (pg) return json({ id: Number(pg[1]), title: { rendered: "研究所簡介" }, content: { rendered: `<p>${"研究所介紹內容。".repeat(10)}</p>` }, link: `${url.origin}/about-${pg[1]}/`, modified_gmt: "2026-10-01T00:00:00" });
+      if (pg) return json({ id: Number(pg[1]), title: { rendered: "研究所簡介" }, content: { rendered: `<p>[vc_row][vc_column]${"研究所介紹內容。".repeat(10)}[vc_raw_html]JTNDc3R5bGU=[/vc_raw_html][/vc_column][/vc_row]</p>` }, link: `${url.origin}/about-${pg[1]}/`, modified_gmt: "2026-10-01T00:00:00" });
     }
     if (url.hostname === "www.csie.ntpu.edu.tw") {
       // 資工系：每個分類一頁列出全部（系所公告與演講資訊有一則重複）；師資頁的姓名索引沒有結束標籤
@@ -440,6 +440,48 @@ export class FakeSites {
       }
       // 內容頁：多數沒有標題
       return html(shell(`<div class="col-md-9"><h3 class="title"></h3><div id="content"><p>${"通訊工程學系介紹內容。".repeat(8)}</p></div></div>`));
+    }
+    if (url.hostname === "tec.ntpu.edu.tw") {
+      // 師資培育中心：公告兩頁；表單列在 download-list.php
+      const q = url.searchParams;
+      const card = (inner: string) => html(`<html><body><main><article class="content-card"><nav aria-label="breadcrumb">首頁</nav>${inner}</article></main></body></html>`);
+      if (url.pathname === "/announcement-list.php") {
+        const n = q.get("page")!;
+        return card(`<ul class="announcement-list"><li><a class="announcement-item" href="announcement-detail.php?id=${n}"><div class="announcement-date"><span class="year">2026</span><span class="day">12/1${n}</span></div><div class="announcement-title">師培公告 ${n}</div></a></li></ul><a href="/announcement-list.php?page=2">2</a>`);
+      }
+      if (url.pathname === "/announcement-detail.php") {
+        return card(`<h2 class="article-title">師培公告 ${q.get("id")}</h2><div class="article-meta">發布日期：2026/12/1${q.get("id")} 瀏覽次數：${this.requests.length}</div><div class="article-body"><p>公告內文。</p><a href="backend/uploads/posts/a.pdf">簡章<span class="visually-hidden">（另開新視窗）</span></a></div>`);
+      }
+      return card(`<h2>頁面內容</h2><form>關鍵字搜尋</form><p>${"師資培育中心介紹內容。".repeat(10)}</p>`);
+    }
+    if (url.hostname === "cgcss.ntpu.edu.tw") {
+      // 全球變遷中心：列表含內嵌全文，內文裡也有連到別站的 view.php 連結
+      if (url.pathname === "/view.php") {
+        return html(`<html><body><div role="main" class="main"><article><p><h3>永續公告 ${atob(url.searchParams.get("id")!)}</h3><span style="float:right">2025-05-23</span></p></article><p>永續公告內文。</p></div><footer></footer></body></html>`);
+      }
+      if (url.searchParams.get("id") === "228") {
+        const link = (n: number) => `<a href="view.php?id=${btoa(String(n))}" target="_blank"><article><p><font color=orange>2025-05-23</font>&nbsp;&nbsp;永續公告 ${n}</p></a>`;
+        return html(`<html><body><div class="main">${link(1384)}${link(1383)}<a href="http://www.aacsb.ntpu.edu.tw/twsvi/view.php?id=NTU=">別站連結</a></div></body></html>`);
+      }
+      return html(`<html><body><div role="main" class="main"><div class="tabs"><ul class="nav nav-tabs"><li class="active"><a href="#tab1">中心簡介</a></li></ul><div class="tab-content"><div id="tab1" class="tab-pane active"><h3>中心簡介</h3><p>${"永續科學介紹內容。".repeat(10)}</p></div></div></div></div><footer></footer></body></html>`);
+    }
+    if (url.hostname === "www.pubfin.ntpu.edu.tw") {
+      // 財政暨金融研究中心：event.html 有兩個 #content 區塊
+      const row = (f: string, t: string) => `<table><tr><td><a href="${f}">${t}</a></td></tr></table>`;
+      if (url.pathname === "/news.html") return html(`<body><div id="content"><h1>最新消息</h1>${row("news_20170926.html", "捐贈公告")}</div></body>`);
+      if (url.pathname === "/event.html") {
+        return html(`<body><div id="content"><h1>學術活動</h1>${row("news_20201111.html", "年會")}</div><div id="content"><h1>國際合作</h1>${row("news_20170122-2.html", "日本國際研討會")}</div></body>`);
+      }
+      return html(`<body><div id="container"><div id="content"><h1>國際租稅金融組</h1><p>${"財政暨金融研究內容。".repeat(10)}</p></div></div></body>`);
+    }
+    if (url.hostname === "ai4x.ntpu.edu.tw") {
+      if (url.pathname === "/assets/data/news.zh.json") {
+        return new Response(JSON.stringify({ items: [{ id: "2026-08-01-center-launch", title: "中心正式營運", publish_date: "2026-08-01" }, { id: "../secret", title: "不合法的代稱" }] }), { headers: { "content-type": "application/json; charset=utf-8" } });
+      }
+      if (url.pathname.startsWith("/zh/news/")) {
+        return html(`<html><body><main><article class="news-detail"><h1>中心正式營運</h1><p>8 月 1 日正式營運。</p></article></main></body></html>`);
+      }
+      return html(`<html><head><title>成立目的 | NTPU AI4X</title></head><body><main><p class="breadcrumb">首頁</p><p>${"跨域人工智慧研究內容。".repeat(10)}</p></main></body></html>`);
     }
     if (url.hostname === "ee.ntpu.edu.tw") {
       // 電機系：訊息公告兩頁；固定頁內容在麵包屑與頁尾註解之間

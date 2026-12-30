@@ -47,6 +47,7 @@ DEPT_TO_MCP_UNIT = {
     "coecs": "computer-science", "csie": "csie", "ce": "ce", "ee": "ee",
     "coh": "humanities", "cl": "cl", "history": "history", "dafl": "dafl", "fach": "fach",
     "icsi": "icsi", "ipug": "ipug", "aiam": "aiam", "ssdm": "ssdm", "itcsl": "itcsl", "clc": "clc",
+    "tec": "tec", "cgcss": "cgcss", "pubfin": "pubfin", "haishan": "haishan", "ai4x": "ai4x",
 }
 
 
@@ -117,6 +118,11 @@ DEPT_TO_MCP_RECORD_UNITS = {
     "itcsl": (None, None),
     "clc": (None, None),
     "ee": (None, None),
+    "tec": (None, None),
+    "cgcss": (None, None),
+    "pubfin": (None, None),
+    "haishan": (None, None),
+    "ai4x": (None, None),
 }
 
 
@@ -167,6 +173,7 @@ DEPT_TO_MCP_PAGE_UNIT = {
     "coecs": "computer-science", "csie": "csie", "ce": "ce", "ee": "ee",
     "coh": "humanities", "cl": "cl", "history": "history", "dafl": "dafl", "fach": "fach",
     "icsi": "icsi", "ipug": "ipug", "aiam": "aiam", "ssdm": "ssdm", "itcsl": "itcsl", "clc": "clc",
+    "tec": "tec", "cgcss": "cgcss", "pubfin": "pubfin", "haishan": "haishan", "ai4x": "ai4x",
 }
 
 
