@@ -28,7 +28,7 @@ const LABELS = {
     langLabel: "語言",
     welcome: "有什麼我能幫你的？",
     coverageNote: "已收錄行政單位及部分學術單位資訊，學術單位資料持續擴增中。",
-    welcomeSub: "支援 51 個單位：校內行政處室、通識與語言中心，以及商學院、社會科學學院、法律學院、公共事務學院、電機資訊學院與所屬系所。完整清單請見「系統說明」。",
+    welcomeSub: "支援 63 個單位：校內行政處室、通識與語言中心，以及商學院、社會科學學院、法律學院、公共事務學院、電機資訊學院、人文學院、永續創新國際學院與所屬系所、學程及中心。完整清單請見「系統說明」。",
     uploadTitle: "上傳圖片",
     inputLabel: "輸入問題",
     sendLabel: "送出訊息",
@@ -90,7 +90,7 @@ const LABELS = {
     welcome: "How can I help you?",
     coverageNote: "Covers administrative offices and some academic units; academic-unit coverage is expanding.",
     welcomeSub:
-      "Covers 40 units: administrative offices, General Education and Language centers, and the Colleges of Business and Social Sciences with their departments. See About for the full list.",
+      "Covers 63 units: administrative offices, General Education, the Language Center, and seven colleges with their departments, programs and centers. See About for the full list.",
     uploadTitle: "Upload image",
     inputLabel: "Type your question",
     sendLabel: "Send message",

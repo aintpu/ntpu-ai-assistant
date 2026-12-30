@@ -18,6 +18,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipIf(_IMPORT_ERROR, f'backend dependencies unavailable: {_IMPORT_ERROR}')
 class AddedOfficeBackendTests(unittest.TestCase):
+    def test_academic_mcp_targets(self):
+        client = core.mcp_client
+        for code in 'coh cl history dafl fach icsi ipug aiam ssdm itcsl clc ee gmba'.split():
+            unit = 'humanities' if code == 'coh' else code
+            with self.subTest(code=code):
+                self.assertEqual(client.DEPT_TO_MCP_UNIT[code], unit)
+                self.assertEqual(client.DEPT_TO_MCP_PAGE_UNIT[code], unit)
+                self.assertEqual(client.MCP_UNIT_TO_DEPT[unit], code)
+                self.assertEqual(client.DEPT_TO_MCP_RECORD_UNITS[code], (None, None))
+                self.assertEqual(unit in core._NO_ATTACHMENT_UNITS, code != 'coh')
+
+    def test_program_is_not_reassigned_to_college(self):
+        for query in ('永續創新國際學院的 GMBA 課程', '商學院的 GMBA 課程', 'ICSI GMBA'):
+            self.assertEqual(core._named_office(query), 'gmba')
+            self.assertIsNone(core.exclusive_keyword_office(query, 'gmba'))
+
     def test_all_imported_faqs_reach_actual_index_with_correct_department_and_url(self):
         index = core.OPEIndex()
         # Only embeddings and cache writes are mocked; all corpus parsers run.
@@ -46,7 +62,7 @@ class AddedOfficeBackendTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_blocked_message_lists_every_supported_office(self):
-        self.assertEqual(len(core.DEPT_NAMES), 51)
+        self.assertEqual(len(core.DEPT_NAMES), 63)
         for name in core.DEPT_NAMES.values():
             self.assertIn(name, core._BLOCKED_MSG)
 

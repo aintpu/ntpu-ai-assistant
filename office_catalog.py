@@ -47,7 +47,7 @@ MCP_ONLY_OFFICES = {
     "iemba": ("國際財務金融碩士在職專班（IEMBA）", "IEMBA (International Finance), College of Business",
               ("iemba", "emba", "國際財務金融碩士在職專班", "國際財務金融在職專班", "國際財金碩專班", "商學院在職專班", "商學院碩專班")),
     "gmba": ("財務金融英語碩士學位學程（GMBA）", "MBA in Finance (GMBA)",
-             ("gmba", "mba in finance", "財務金融英語碩士", "財金英語碩士", "財務金融英語學程")),
+             ("gmba", "mba in finance", "財務金融英語碩士", "財金英語碩士", "財務金融英語學程", "財務金融英語碩士學位學程")),
     "fintech": ("金融科技暨綠色金融研究中心", "FinTech and Green Finance Research Center",
                 ("金融科技暨綠色金融研究中心", "金融科技暨綠色金融", "金融科技研究中心", "綠色金融研究中心", "金融科技中心")),
     "ebrc": ("電子商務研究中心", "E-Business Research Center",
@@ -108,6 +108,30 @@ MCP_ONLY_OFFICES = {
     "ce": ("通訊工程學系", "Department of Communication Engineering",
            ("通訊工程學系", "通訊工程", "通訊系", "通訊所", "北大通訊", "通訊系主任", "通訊系老師", "通訊系教授", "通訊系師資",
             "通訊系招生", "通訊系公告", "通訊系課程", "通訊系專題", "通訊系實驗室")),
+    "coh": ("人文學院", "College of Humanities",
+            ("coh", "人文院", "北大人文")),
+    "cl": ("中國文學系", "Department of Chinese Literature",
+           ("cl", "中文系", "中文所", "北大中文")),
+    "history": ("歷史學系", "Department of History",
+                ("歷史系", "歷史所", "北大歷史")),
+    "dafl": ("應用外語學系", "Department of Applied Foreign Languages",
+             ("dafl", "應外系", "應外所", "應用外語系", "北大應外")),
+    "fach": ("民俗藝術與文化資產研究所", "Graduate Institute of Folk Arts and Cultural Heritage",
+             ("fach", "民俗所", "民藝所", "民俗藝術研究所", "民俗藝術與文化資產", "民俗藝術所")),
+    "icsi": ("永續創新國際學院", "International College of Sustainability Innovations",
+             ("icsi", "永續國際學院", "永續創新學院", "永續創新國際院")),
+    "ipug": ("城市治理英語碩士學位學程", "International Program on Urban Governance",
+             ("ipug", "城市治理英語碩士", "城市治理學程", "城市治理碩士學程")),
+    "aiam": ("人工智慧應用與管理英語碩士學位學程", "Master Program in Artificial Intelligence Applications and Management",
+             ("aiam", "shm", "人工智慧應用與管理", "智慧醫療管理", "智慧健康管理", "smart healthcare management")),
+    "ssdm": ("智慧永續發展與管理英語學士學位學程", "Bachelor Program in Smart Sustainable Development and Management",
+             ("ssdm", "智慧永續發展與管理", "智慧永續學程")),
+    "itcsl": ("創新華語文教學學士學位學程", "Bachelor Program in Innovative Teaching Chinese as a Second Language",
+              ("itcsl", "創新華語文教學", "創新華語學程")),
+    "clc": ("華語中心", "Chinese Language Center",
+            ("clc", "華語文中心", "華語文教學中心")),
+    "ee": ("電機工程學系", "Department of Electrical Engineering",
+           ("ee", "電機學系", "電機工程系", "電機系", "電機所", "北大電機")),
     "ccs": ("企業永續發展研究中心", "Center for Corporate Sustainability",
             ("企業永續發展研究中心", "企業永續發展中心", "企業永續中心", "seed評鑑", "seed 評鑑", "臺灣永續投資調查", "台灣永續投資調查")),
 }
@@ -119,7 +143,12 @@ OFFICE_PARENTS = {"mis": "cob", "dba": "cob", "coop": "cob", "acc": "cob", "stat
                   "econ": "coss", "soc": "coss", "sw": "coss", "crm": "coss",
                   "law": "colaw",
                   "pa": "copa", "finc": "copa", "rebe": "copa", "up": "copa", "inrm": "copa",
-                  "csie": "coecs", "ce": "coecs"}
+                  "csie": "coecs", "ce": "coecs", "ee": "coecs",
+                  "cl": "coh", "history": "coh", "dafl": "coh", "fach": "coh",
+                  "ipug": "icsi", "aiam": "icsi", "ssdm": "icsi", "itcsl": "icsi", "clc": "icsi"}
+
+# 保留原本的主要隸屬，路由與提示詞另列跨院學程，不重複建立單位或資料來源。
+OFFICE_PARENT_LINKS = (*OFFICE_PARENTS.items(), ("gmba", "icsi"))
 
 # Offices whose retrieval also covers other offices' FAQ.  A question about
 # the vice presidents without naming one routes to 校長室, so 校長室 searches

@@ -1,3 +1,6 @@
+import { newsSites as wpNewsSites } from "./wp-academic";
+import { newsSites as jspNewsSites } from "./jsp-academic";
+import { newsSites as phpNewsSites } from "./php-academic";
 import { parse as parseHtml, type HTMLElement } from "node-html-parser";
 import { IngestionError } from "../../shared/errors";
 import { htmlToText } from "../html-text";
@@ -1810,6 +1813,9 @@ export function parseMisPage(html: string): { title: string; bodyHtml: string } 
 }
 
 export const HTML_SITES = {
+  ...wpNewsSites,
+  ...jspNewsSites,
+  ...phpNewsSites,
   "library-ewpt": librarySite,
   "lc-jsp": lcSite,
   "aacsb-php": aacsbSite,

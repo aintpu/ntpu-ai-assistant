@@ -70,6 +70,16 @@ export function assertUrlAllowed(url: URL, source: SourceDefinition): void {
     throw new IngestionError("URL_NOT_ALLOWED", `host not in allowlist: ${url.host}`);
   }
   const path = url.pathname;
+  // 電機系 WordPress 僅開放根路徑的已登錄數字參數，絕不把 / 當成路徑前綴。
+  if (path === "/" && isEeRoot(source)) {
+    for (const [key, value] of url.searchParams) {
+      if (!/^[0-9]{1,9}$/.test(value) || !source.queryRules?.["/"]?.[key]?.test(value)
+        || url.searchParams.getAll(key).length !== 1) {
+        throw new IngestionError("URL_NOT_ALLOWED", "unregistered EE query");
+      }
+    }
+    return;
+  }
   const allowed = source.allowedPathPrefixes.some(
     (prefix) => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`),
   );
@@ -148,6 +158,12 @@ function validateManualSource(source: SourceDefinition, fail: (why: string) => n
   }
 }
 
+function isEeRoot(source: SourceDefinition): boolean {
+  return source.sourceUnit === "ee" && source.origin === "https://ee.ntpu.edu.tw"
+    && source.entrypoints.includes("/") && Object.keys(source.queryRules?.["/"] ?? {}).length > 0
+    && !source.fetch.followRedirects;
+}
+
 export function validateSourceDefinition(source: SourceDefinition): void {
   const fail = (why: string): never => {
     throw new Error(`invalid source ${source.id}: ${why}`);
@@ -167,7 +183,7 @@ export function validateSourceDefinition(source: SourceDefinition): void {
   if (!origin.hostname) fail("origin hostname is blank");
   if (origin.pathname !== "/" || origin.search || origin.hash) fail("origin must not contain a path");
   if (isDeniedHost(origin.hostname)) fail("origin host is denied");
-  if (source.allowedPathPrefixes.length === 0) fail("allowedPathPrefixes is empty");
+  if (!source.allowedPathPrefixes.length && !isEeRoot(source)) fail("allowedPathPrefixes is empty");
   for (const prefix of source.allowedPathPrefixes) {
     if (!prefix.startsWith("/") || prefix === "/" || prefix.includes("*")) {
       fail(`path prefix too broad: ${prefix}`);

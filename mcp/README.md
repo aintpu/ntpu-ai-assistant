@@ -4,23 +4,23 @@
 從「人工 commit 的 Markdown」逐步改成「排程自動抓官網 → 有版本紀錄的資料庫 → MCP 查詢工具」。
 
 這個資料夾從規格建議的**第一條 vertical slice**（研發處公告）開始，驗證通過後擴充到
-全部 21 個單位（清單在 `src/ingestion/source-registry.ts`）：
+[63 個單位](academic-sources.md)（清單在 `src/ingestion/source-registry.ts`）：
 
 ```text
-15 個官方來源（各處室公告 API）
+學校 API、系所網站及人工整理檔
   → 安全抓取（只允許登記過的網址）
   → 原始回應存 R2
   → 解析 / 正規化 / schema 驗證
   → SHA-256 / 比對 / 版本紀錄
   → D1 正式資料
-  → 唯讀 MCP 工具（公告、介紹頁、法規、常見問答，共 8 個）
+  → 唯讀 MCP 工具（公告、介紹頁、附件、法規、常見問答、現任主管）
   → 測試
 ```
 
 另外，法規全文、法規彙整表與各處室常見問答是**人工整理檔**（repo 的 `crawler_data/`），
 上傳到 R2 後走同一條「原始檔 → 驗證 → 雜湊比對 → 版本 → D1」流程，詳見下方「人工整理檔」。
 
-**不影響正式站**：`aia.ntpu.ai`（`cf/` + FastAPI 容器）完全沒改。`deploy.yml` 只在特定路徑變動時部署，
+`deploy.yml` 只在特定路徑變動時部署，
 `mcp/` 不在其中；這裡的 Worker 另外部署，名稱不同、資料庫不同。
 
 ## 架構
@@ -30,7 +30,7 @@ new.ntpu.edu.tw 的資料來源
 api-carrier.ntpu.edu.tw/strapi (GraphQL)
         │  HTTPS，只允許 source-registry 登記的 entrypoint
         ▼
-ntpu-aia-ingest（Cron Worker，每 10 分鐘觸發，每次只跑一個到期的處室；每個處室每天一次）
+ntpu-aia-ingest（Cron Worker，正式環境整點分批抓取到期來源，半點處理公告附件）
         ├─ 原始回應 → R2  raw/{source}/{yyyy}/{mm}/{dd}/{sha256}.bin + .meta.json
         ├─ 解析 → 正規化 → Zod 驗證
         ├─ SHA-256 比對：相同→只更新驗證時間；不同→舊版存 record_versions、目前版本 +1
@@ -88,13 +88,13 @@ npx wrangler r2 bucket create ntpu-aia-raw-staging
 
 部署後：
 
-1. 在 Cloudflare 後台對 `ntpu-aia-ingest-staging` 手動觸發一次 Cron（或等到台灣時間 02:00）。
+1. 在 Cloudflare 後台對 `ntpu-aia-ingest-staging` 手動觸發一次 Cron（目前 staging 設定未啟用自動排程）。
 2. 打 `https://ntpu-aia-mcp-staging.<子網域>.workers.dev/health`：`lastSuccessAt` 有值就代表
    Cloudflare 連得到學校 API。若 `ingestion_runs` 顯示 `FETCH_HTTP_ERROR` 或 `DEPENDENCY_UNAVAILABLE`，
    代表學校擋了 Cloudflare 的連線，抓取改在校內或本機執行，再寫入同一個 D1／R2。
 3. 用 MCP client（例如 Claude）連 `/mcp`，測 `search_announcements`。
 
-## 收錄範圍（21 個單位）
+## 原有 21 個行政與服務單位（學術單位另見來源登記表）
 
 | 類型 | 單位 | 來源 | MCP 工具 |
 |---|---|---|---|

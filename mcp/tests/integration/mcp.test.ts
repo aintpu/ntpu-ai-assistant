@@ -18,7 +18,7 @@ beforeEach(async () => {
   db = new TestD1();
   clock = new FixedClock();
   const crossPosted = publication(2, { title: "產學合作說明會", content: `<p>${injection}</p>` });
-  // 研發處 3 則；學務處也刊登其中一則（同一個 _id），其他處室沒有公告。
+  // 研發處 3 則；學務處也刊登其中一則（同一個 _id）；人文學院另有一則。
   const strapi = new FakeStrapi([], {
     ord_ntpu: [
       publication(1, { title: "國科會專題研究計畫徵件", content: "<p>國科會計畫申請說明</p>" }),
@@ -26,6 +26,7 @@ beforeEach(async () => {
       publication(3, { title: "研究倫理講座" }),
     ],
     osa_ntpu: [crossPosted],
+    humanities_ntpu: [publication(88, { title: "人文學院公告", content: "<p>人文學院學術活動。</p>" })],
   });
   const sites = new FakeSites(
     [{ id: libraryId(1), title: "圖書館寒假開放時間", date: "2026-09-20", body: "<p>寒假期間開放時間調整。</p>" }],
@@ -63,6 +64,19 @@ async function rpc(method: string, params?: unknown) {
 const call = (name: string, args: unknown) => rpc("tools/call", { name, arguments: args });
 
 describe("MCP endpoint", () => {
+  it("reads news and pages with provenance for each new academic unit", async () => {
+    for (const unit of "humanities cl history dafl fach icsi ipug aiam ssdm itcsl clc ee".split(" ")) {
+      for (const kind of ["announcement", "page"]) {
+        const result = (await call(`search_${kind}s`, { unit, limit: 1 })).body.result.structuredContent;
+        expect(result.items, unit + " " + kind).toHaveLength(1);
+        const args = kind === "announcement" ? { unit, id: result.items[0].id } : { id: result.items[0].id };
+        const full = (await call(`get_${kind}`, args)).body.result.structuredContent;
+        expect(full[kind].unit).toBe(unit);
+        expect(full[kind].provenance.sourceUrl).toBe(result.items[0].provenance.sourceUrl);
+      }
+    }
+  });
+
   it("initializes and lists only the reviewed read-only tools", async () => {
     const init = await rpc("initialize", {
       protocolVersion: "2025-06-18",
@@ -177,9 +191,10 @@ describe("MCP endpoint", () => {
     const page = (await call("get_page", { id: found.items[0].id })).body.result.structuredContent;
     expect(page).toMatchObject({ found: true, warnings: [] });
     expect(page.page.bodyText).toBe("校長簡介：致力推動永續發展。");
-    const all = (await call("search_pages", { limit: 20 })).body.result.structuredContent;
-    // 校長室與三個副校長室共 5 頁（商學院與所屬系所網站的內容頁另外計）
-    expect(all.items.filter((p: { unit: string; title: string }) => !["business", "mis", "dba", "coop", "acc", "stat"].includes(p.unit) && !p.title.startsWith("檔案庫")).length).toBe(5);
+    for (const unit of ["president", "vice-president-academic", "vice-president-administration", "vice-president-financial"]) {
+      const pages = (await call("search_pages", { unit })).body.result.structuredContent;
+      expect(pages.items).toHaveLength(unit === "president" ? 2 : 1);
+    }
     const vp = (await call("search_pages", { unit: "vice-president-financial" })).body.result.structuredContent;
     expect(vp.items[0].links).toBeUndefined();
     const full = (await call("get_page", { id: vp.items[0].id })).body.result.structuredContent;

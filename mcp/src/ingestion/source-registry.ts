@@ -1,3 +1,6 @@
+import { sources as wpAcademicSources } from "./adapters/wp-academic";
+import { sources as jspAcademicSources } from "./adapters/jsp-academic";
+import { sources as phpAcademicSources } from "./adapters/php-academic";
 import { validateSourceDefinition } from "./url-policy";
 import { ATTACHMENT_HOST, ATTACHMENT_PATH } from "./adapters/attachments";
 import { MIS_POST_PATH, MODULE_CMS_QUERY, RPAGE_DETAIL_PATH, SOC_NEWS_PATH, FINC_LISTS, PA_LISTS, PA_DETAIL_PATHS, REBE_LISTS, REBE_DETAIL_PATHS, CSIE_LISTS, CE_LISTS, WP_PATH } from "./adapters/html-sites";
@@ -656,6 +659,18 @@ export const UNIT_NAMES: Record<string, string> = {
   inrm: "自然資源與環境管理研究所",
   finc: "財政學系",
   "computer-science": "電機資訊學院",
+  humanities: "人文學院",
+  cl: "中國文學系",
+  history: "歷史學系",
+  dafl: "應用外語學系",
+  fach: "民俗藝術與文化資產研究所",
+  icsi: "永續創新國際學院",
+  ipug: "城市治理英語碩士學位學程",
+  aiam: "人工智慧應用與管理英語碩士學位學程",
+  ssdm: "智慧永續發展與管理英語學士學位學程",
+  itcsl: "創新華語文教學學士學位學程",
+  clc: "華語中心",
+  ee: "電機工程學系",
   csie: "資訊工程學系",
   ce: "通訊工程學系",
 };
@@ -689,6 +704,7 @@ const STRAPI_ANNOUNCEMENT_UNITS: { unit: string; siteKey: string; newsUrlBase?: 
   { unit: "public-affairs", siteKey: "public_affairs_ntpu" },
   // 2026-12-15 加入（使用者指定）：電機資訊學院
   { unit: "computer-science", siteKey: "computer_science_ntpu" },
+  { unit: "humanities", siteKey: "humanities_ntpu" },
 ];
 
 /**
@@ -734,6 +750,7 @@ const SITE_PAGE_PREFIXES: { id: string; unit: string; prefix: string }[] = [
   { id: "public-affairs", unit: "public-affairs", prefix: "/public-affairs/" },
   // 含人工智慧與資通訊技術研究中心（/computer-science/catr）、產業碩士專班（/computer-science/imaster）、博士班（/computer-science/dctorate）
   { id: "computer-science", unit: "computer-science", prefix: "/computer-science/" },
+  { id: "humanities", unit: "humanities", prefix: "/humanities/" },
 ];
 
 /** 公告附件檔案（cms-carrier.ntpu.edu.tw/uploads/）：每個請求間隔 0.5 秒，單檔上限 15 MB。 */
@@ -775,6 +792,7 @@ const DOCUMENT_SITES: { unit: string; site: string; siteKey?: string }[] = [
   { unit: "law", site: "law" },
   { unit: "public-affairs", site: "public-affairs", siteKey: "public_affairs_ntpu" },
   { unit: "computer-science", site: "computer-science", siteKey: "computer_science_ntpu" },
+  { unit: "humanities", site: "humanities", siteKey: "humanities_ntpu" },
 ];
 
 const strapiOrigin = {
@@ -1555,6 +1573,9 @@ const WEB_SOURCES: SourceDefinition[] = [
     fetch: { ...ATTACHMENT_FETCH, acceptedContentTypes: ["application/pdf", "application/octet-stream", "binary/octet-stream"] },
     freshness: DAILY,
   },
+  ...wpAcademicSources(HTML_FETCH, PERSONAL_DATA_GUARD, DAILY),
+  ...jspAcademicSources(HTML_FETCH, PERSONAL_DATA_GUARD, DAILY),
+  ...phpAcademicSources(HTML_FETCH, PERSONAL_DATA_GUARD, DAILY),
 ];
 
 export const SOURCES: readonly SourceDefinition[] = [...WEB_SOURCES, ...MANUAL_SOURCES];

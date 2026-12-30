@@ -1,3 +1,5 @@
+export type AcademicHtmlSite = "cl" | "history" | "dafl" | "fach" | "icsi" | "ipug" | "aiam" | "ssdm" | "itcsl" | "clc" | "ee";
+
 export type SourceType = "official_web" | "official_api" | "official_document" | "manual_verified";
 
 export type HttpMethod = "GET" | "POST";
@@ -89,6 +91,7 @@ export interface HtmlNewsConfig {
     | "finc-nuxt"
     | "pa-october"
     | "rebe-jsp"
+    | AcademicHtmlSite
     | "csie-php"
     | "ce-php"
     | "up-wp"
@@ -157,7 +160,7 @@ export type HtmlPagesConfig =
        * 一頁一筆的網站：語言中心、GMBA（JSP）、電子商務研究中心（Google 協作平台）、企業永續發展研究中心
        * （靜態 HTML；/backend/data.json 產生組織成員頁）。
        */
-      site: "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce";
+      site: AcademicHtmlSite | "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce";
       /**
        * 頁面（路徑＋查詢參數，例如 /web/qa/qa.jsp?dm_id=…）；路徑必須在 entrypoints，參數依 queryRules。
        * title：頁面本身的標題不足以辨識時（協作平台首頁的標題只有「臺北大學」）改用這個。

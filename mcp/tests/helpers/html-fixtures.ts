@@ -1,3 +1,6 @@
+import { academicFixture as phpFixture } from "./php-academic-fixtures";
+import { academicFixture as wpFixture } from "./wp-academic-fixtures";
+import { academicFixture as jspFixture } from "./jsp-academic-fixtures";
 import { makePdf } from "./attachment-fixtures";
 /**
  * 依 2026-10-03 實際抓到的圖書館、語言中心頁面結構所寫的最小 HTML 樣本
@@ -111,6 +114,8 @@ export class FakeSites {
   fetch = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     this.requests.push(`${request.method} ${url.pathname}${url.search}`);
+    const academic = phpFixture(url) ?? wpFixture(url) ?? jspFixture(url);
+    if (academic) return academic;
     if (url.hostname === "library.ntpu.edu.tw") {
       // 圖書館內容頁（library-web-pages）：列表型服務回一則，其餘單頁都回同一個版型
       if (!url.pathname.endsWith(LIB_SVC) && /^\/(single|multiple)html\//.test(url.pathname)) {

@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Iterable
 from office_catalog import (
     FAQ_OFFICES, FAQ_OFFICE_NAMES, FAQ_OFFICE_ALIASES, OFFICE_SEARCH_GROUPS, VICE_PRESIDENT_TITLES,
-    MCP_ONLY_OFFICES, MCP_ONLY_OFFICE_NAMES, OFFICE_PARENTS,
+    MCP_ONLY_OFFICES, MCP_ONLY_OFFICE_NAMES, OFFICE_PARENT_LINKS,
 )
 
 
@@ -76,6 +76,18 @@ OFFICE_KEYWORDS = {
 
 OFFICE_KEYWORDS.update({code: (zh, en, *keywords) for code, (zh, en, keywords) in FAQ_OFFICES.items()})
 OFFICE_KEYWORDS.update({code: (zh, en, *keywords) for code, (zh, en, keywords) in MCP_ONLY_OFFICES.items()})
+
+# 系所英文名稱與縮寫可緊接中文，但 CL、EE 等不能命中 class、degree 等英文單字。
+_MCP_NAMES = {
+    name.lower(): code
+    for code, (zh, en, keywords) in MCP_ONLY_OFFICES.items()
+    for name in (zh, en, *keywords)
+    if name in (zh, en) or name.isascii() or name.endswith(("系", "所", "院", "學程", "中心", "專班"))
+}
+_MCP_EN_NAME = re.compile(
+    r"(?<![a-z])(?:" + "|".join(re.escape(n) for n in sorted(_MCP_NAMES, key=len, reverse=True)
+                                if n.isascii()) + r")(?![a-z])"
+)
 
 OFFICE_PRIORITY_KEYWORDS = {
     "os": ("與校長有約",),
@@ -421,7 +433,7 @@ def _normalize_office(value: Any) -> str | None:
         "hr": "hr", "human resources": "hr", "人事室": "hr",
         "oga": "oga", "general affairs": "oga", "總務處": "oga",
     }
-    return aliases.get(text) or FAQ_OFFICE_ALIASES.get(text) or (text if text in VALID_OFFICES else None)
+    return aliases.get(text) or FAQ_OFFICE_ALIASES.get(text) or (text if text in VALID_OFFICES else _MCP_NAMES.get(text))
 
 
 def _normalize_entity_text(value: Any) -> str:
@@ -949,9 +961,9 @@ def _faq_office_topics() -> str:
 
 
 def _office_hierarchy() -> str:
-    """學院與所屬系所（由 OFFICE_PARENTS 產生，新增系所不用改提示詞）。"""
+    """學院與所屬系所，包含跨院學程。"""
     children: dict[str, list[str]] = {}
-    for child, parent in OFFICE_PARENTS.items():
+    for child, parent in OFFICE_PARENT_LINKS:
         if child in OFFICE_NAMES and parent in OFFICE_NAMES:
             children.setdefault(parent, []).append(f"{child}={OFFICE_NAMES[child]}")
     if not children:
@@ -1021,12 +1033,22 @@ def _covering_search_group(offices: list[str]) -> str | None:
     return None
 
 
+def named_academic_offices(query: str) -> set[str]:
+    """同時寫出學院與所屬系所時，以系所為準。"""
+    text = query.lower()
+    named = {_MCP_NAMES[m.group()] for m in _MCP_EN_NAME.finditer(text)}
+    named.update(code for name, code in _MCP_NAMES.items() if not name.isascii() and name in text)
+    return named - {parent for child, parent in OFFICE_PARENT_LINKS if child in named}
+
+
 def _lexical_scope(standalone_query: str, context: dict[str, Any]) -> ScopeDecision:
     text = (standalone_query or "").strip().lower()
     if text in {phrase.lower() for phrase in CHAT_PHRASES}:
         return ScopeDecision("IN_SCOPE", None, 0.98, "一般對話或系統功能詢問。")
 
-    explicit = [office for office, name in OFFICE_NAMES.items() if name.lower() in text]
+    explicit = [office for office, name in OFFICE_NAMES.items()
+                if office not in MCP_ONLY_OFFICES and name.lower() in text]
+    explicit.extend(named_academic_offices(text))
     # 校長室 is a suffix of vice-president offices; prefer the full name.
     explicit = [office for office in explicit if not any(
         OFFICE_NAMES[office] != OFFICE_NAMES[other]
@@ -1056,7 +1078,8 @@ def _lexical_scope(standalone_query: str, context: dict[str, Any]) -> ScopeDecis
         president_text = president_text.replace(title, "")
     for office, keywords in OFFICE_KEYWORDS.items():
         haystack = president_text if office == "pres" else text
-        if any(keyword.lower() in haystack for keyword in keywords):
+        if any(keyword.lower() in haystack for keyword in keywords
+               if office not in MCP_ONLY_OFFICES or not keyword.isascii()):
             matched.append(office)
     matched = list(dict.fromkeys(matched))
     if matched == ["pres"]:
