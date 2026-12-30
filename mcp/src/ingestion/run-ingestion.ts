@@ -21,12 +21,22 @@ const MAX_INVALID_RATIO = 0.2;
  */
 export const MAX_REQUESTS_PER_RUN = 200;
 /**
- * 同一來源連續幾次逾時或無法連線，就停止這個來源剩下的請求。整個網站連不上時，每頁都會等滿 timeoutMs：
+ * 同一來源連續幾次逾時或無法連線（見 isUnreachable），就停止這個來源剩下的請求。整個網站連不上時，每頁都會等滿 timeoutMs：
  * 22 頁約 7.7 分鐘、56 頁約 19.6 分鐘，可能超過 Cron 單次 15 分鐘上限而被終止，連結果都沒有寫入。
  */
 export const MAX_CONSECUTIVE_UNREACHABLE = 3;
-/** fetchSource 收不到完整回應時的錯誤碼；HTTP 4xx／5xx 是主機有回應，不算。 */
-const UNREACHABLE_CODES: ReadonlySet<string | null> = new Set(["FETCH_TIMEOUT", "DEPENDENCY_UNAVAILABLE"]);
+/**
+ * Cloudflare 連不到來源主機（521 拒絕連線、522 連線逾時、523 無法到達）或等不到回應（524）時代為回的狀態碼，
+ * 不是官網自己的回應。其他 4xx／5xx（含 520）視為主機有回應。
+ */
+const UNREACHABLE_HTTP_STATUS: ReadonlySet<number> = new Set([521, 522, 523, 524]);
+
+/** 抓取階段的錯誤是否代表連不上官網（逾時、連線失敗，或上面四個狀態碼）。 */
+function isUnreachable(err: unknown): boolean {
+  if (!(err instanceof IngestionError)) return false;
+  if (err.code === "FETCH_HTTP_ERROR") return err.httpStatus !== undefined && UNREACHABLE_HTTP_STATUS.has(err.httpStatus);
+  return err.code === "FETCH_TIMEOUT" || err.code === "DEPENDENCY_UNAVAILABLE";
+}
 
 export interface IngestionDeps {
   store: CanonicalStore;
@@ -206,6 +216,7 @@ async function ingestSource(
       break;
     }
     const step = queue.shift()!;
+    let unreachable = false;
     if (requests > 0 && source.fetch.minIntervalMs > 0) await sleep(source.fetch.minIntervalMs);
     requests++;
     const startedAt = clock.nowIso();
@@ -356,10 +367,10 @@ async function ingestSource(
         message: item.errorMessage,
       });
       if (step.fatal) fatalFailure = true;
+      // item.httpStatus 只有抓取成功才有值（失敗的狀態碼在 err.httpStatus）：處理階段的 DEPENDENCY_UNAVAILABLE
+      // （例如 Workers AI）不算連不上官網。人工整理檔讀 R2、不連網站，不適用。
+      unreachable = !isManualSource(source) && item.httpStatus === null && isUnreachable(err);
     }
-    // httpStatus 只有抓取成功才有值：處理階段的 DEPENDENCY_UNAVAILABLE（例如 Workers AI）不算連不上官網。
-    // 人工整理檔讀 R2、不連網站，不適用。
-    const unreachable = !isManualSource(source) && item.httpStatus === null && UNREACHABLE_CODES.has(item.errorCode);
     unreachableInARow = unreachable ? unreachableInARow + 1 : 0;
     if (unreachableInARow >= MAX_CONSECUTIVE_UNREACHABLE && queue.length > 0) {
       stoppedUnreachable = true;

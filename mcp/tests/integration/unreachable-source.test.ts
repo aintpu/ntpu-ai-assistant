@@ -25,7 +25,7 @@ const mis = getSource(MIS)!;
 const PAGES = mis.entrypoints.length;
 const STOPPED = /source stopped after 3 consecutive timeouts\/connection failures, \d+ queued requests not sent/;
 
-type Behaviour = "ok" | "timeout" | "network" | "http500" | "badPage";
+type Behaviour = "ok" | "timeout" | "network" | "badPage" | number;
 let db: TestD1;
 let clock: FixedClock;
 let sites: FakeSites;
@@ -53,7 +53,7 @@ beforeEach(() => {
       requests.push(url.pathname);
       if (kind === "timeout") return new Promise<Response>(() => {});
       if (kind === "network") throw new TypeError("connection refused");
-      if (kind === "http500") return new Response("err", { status: 500 });
+      if (typeof kind === "number") return new Response("err", { status: kind });
       if (kind === "badPage") return new Response("<html></html>", { headers: { "content-type": "text/html" } });
       return normal(request);
     },
@@ -90,6 +90,28 @@ describe("a whole site that cannot be reached", () => {
       expect(db.rows("SELECT status FROM ingestion_runs")).toEqual([{ status: "failed" }]);
     });
   }
+
+  for (const status of [521, 522, 523, 524]) {
+    it(`HTTP ${status} is Cloudflare failing to reach the site: stops and records the result`, async () => {
+      behave = () => status;
+      const summary = await run();
+      expect(requests).toHaveLength(MAX_CONSECUTIVE_UNREACHABLE);
+      expect(summary).toMatchObject({ status: "failed", requests: 3, fetched: 0, failed: 3 });
+      expect(summary.errors.at(-1)).toMatchObject({ code: "FETCH_HTTP_ERROR", message: expect.stringMatching(STOPPED) });
+      expect(summary.errors[0]!.message).toBe(`HTTP ${status}`);
+      expect(sourceRow()).toEqual({ last_run_status: "failed", last_attempt_at: clock.nowIso(), last_success_at: null, pending_count: 0 });
+      expect(db.rows("SELECT error_code FROM ingestion_items")).toHaveLength(3);
+    });
+  }
+
+  it("timeouts, connection failures and HTTP 521-524 add up to one count", async () => {
+    const mixed: Behaviour[] = ["ok", "timeout", 522, "network"];
+    behave = (i) => mixed[i] ?? "ok";
+    const summary = await run();
+    expect(requests).toHaveLength(4);
+    expect(summary).toMatchObject({ status: "partial", fetched: 1, failed: 3 });
+    expect(summary.errors.at(-1)!.message).toMatch(STOPPED);
+  });
 
   it("never marks collected pages as missing, however many days it lasts, and recovers by itself", async () => {
     expect((await run()).status).toBe("success");
@@ -155,9 +177,8 @@ describe("failures that must not stop the source", () => {
     expect(requests).toHaveLength(PAGES);
   });
 
-  it("HTTP errors and unparseable pages mean the host answered: every page is still tried", async () => {
-    for (const kind of ["http500", "badPage"] as const) {
-      requests = [];
+  for (const kind of [404, 500, 502, 503, 520, 525, "badPage"] as const) {
+    it(`${kind} means the host answered: every page is still tried`, async () => {
       behave = () => kind;
       await run();
       expect(requests).toHaveLength(PAGES);
@@ -165,7 +186,39 @@ describe("failures that must not stop the source", () => {
       behave = (i) => (i % 3 === 2 ? kind : "timeout");
       await run();
       expect(requests).toHaveLength(PAGES);
+    });
+  }
+
+  it("manual files are read from R2, not from a website: every file is still tried", async () => {
+    // 沒有設定 R2 manual/：每個檔案都是 DEPENDENCY_UNAVAILABLE，但不是連不上官網
+    // （目前的人工來源都不到 4 個檔案，暫時把 FAQ 檔案清單加長才驗得到）
+    const source = enabledSources().find((s) => s.adapter.kind === "manual-faq")!;
+    const adapter = source.adapter;
+    if (adapter.kind !== "manual-faq") throw new Error("no manual-faq source");
+    const original = adapter.files;
+    adapter.files = Array(5).fill(original[0]!);
+    try {
+      const summary = await run(source.id);
+      expect(summary.requests).toBe(5);
+      expect(summary.errors.map((e) => e.code)).toEqual(Array(5).fill("DEPENDENCY_UNAVAILABLE"));
+    } finally {
+      adapter.files = original;
     }
+  });
+
+  it("Workers AI failing after a successful download is not the site being unreachable", async () => {
+    const files = Array.from({ length: 6 }, (_, i) => ({ name: `poster_${i}.png`, url: `/uploads/poster_${i}.png` }));
+    const strapi = new FakeStrapi([], { ord_ntpu: [publication(1, { files })] });
+    let downloads = 0;
+    deps.fetch = async (request) => {
+      if (new URL(request.url).hostname === "api-carrier.ntpu.edu.tw") return strapi.fetch(request);
+      downloads++;
+      return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "content-type": "image/png" } });
+    };
+    await run("ord-announcements");
+    const summary = await run("announcement-attachments"); // deps.ai 沒有設定
+    expect(downloads).toBe(6);
+    expect(summary.errors.map((e) => e.code)).toEqual(Array(6).fill("DEPENDENCY_UNAVAILABLE"));
   });
 
   it("three timeouts on the last pages leave nothing to stop", async () => {
