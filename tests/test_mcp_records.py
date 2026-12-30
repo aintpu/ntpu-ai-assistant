@@ -381,6 +381,11 @@ class McpRecordTests(unittest.TestCase):
         # 寫到模型所選單位（商學院）就不改，即使「獎助學金」只屬學務處
         self.assertIsNone(core.exclusive_keyword_office("商學院有哪些獎助學金？", "cob"))
         self.assertIsNone(core.exclusive_keyword_office("辦理休學需要哪些程序？", "oaa"))
+        # 金融營由金融系主辦；模型分到教務處或沒指定單位時都要改歸（路由題 R78）
+        for chosen in ("oaa", None):
+            self.assertEqual(core.exclusive_keyword_office("2025臺北大學一日金融營主要提供高中生什麼機會？", chosen),
+                             ("coop", "一日金融營"))
+        self.assertIsNone(core.exclusive_keyword_office("金融科技中心的營運方向？", "fintech"))
 
     def _local_depts(self):
         return [c.kwargs.get("dept") for c in self.local_mock.call_args_list]
