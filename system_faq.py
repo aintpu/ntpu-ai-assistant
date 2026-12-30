@@ -73,6 +73,7 @@ class QueryDomain(str, Enum):
     COECS = "COECS"  # 電機資訊學院（只有 MCP 資料）
     CSIE = "CSIE"  # 資訊工程學系
     CE = "CE"  # 通訊工程學系
+    EE = "EE"  # 電機工程學系
     OTHER = "OTHER"
 
 

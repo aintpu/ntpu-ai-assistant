@@ -91,6 +91,7 @@ export interface HtmlNewsConfig {
     | "rebe-jsp"
     | "csie-php"
     | "ce-php"
+    | "ee-wp"
     | "up-wp"
     | "inrm-wp"
     | "sw-module"
@@ -157,7 +158,7 @@ export type HtmlPagesConfig =
        * 一頁一筆的網站：語言中心、GMBA（JSP）、電子商務研究中心（Google 協作平台）、企業永續發展研究中心
        * （靜態 HTML；/backend/data.json 產生組織成員頁）。
        */
-      site: "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce";
+      site: "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee";
       /**
        * 頁面（路徑＋查詢參數，例如 /web/qa/qa.jsp?dm_id=…）；路徑必須在 entrypoints，參數依 queryRules。
        * title：頁面本身的標題不足以辨識時（協作平台首頁的標題只有「臺北大學」）改用這個。
@@ -250,6 +251,11 @@ export interface SourceDefinition {
    * 且仍受 origin 與 allowedPathPrefixes 限制。規則必須以 ^ 開頭、$ 結尾。
    */
   pathRules?: RegExp[];
+  /**
+   * 網站所有內容都在根路徑 /?page_id=…（使用者 2026-12-30 核准，只給電機系）：只能抓剛好等於 / 的路徑，
+   * allowedPathPrefixes 必須是空的、entrypoints 只能是 ["/"]，每個請求都要帶登記過的數字參數。見 url-policy。
+   */
+  rootPathOnly?: true;
 
   parser: AdapterConfig["kind"];
   adapter: AdapterConfig;

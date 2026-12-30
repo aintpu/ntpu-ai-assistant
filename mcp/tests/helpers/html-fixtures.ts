@@ -307,9 +307,9 @@ export class FakeSites {
         }),
       );
     }
-    if (url.hostname === "www.sw.ntpu.edu.tw" || url.hostname === "crm.ntpu.edu.tw") {
+    if (url.hostname === "sw.ntpu.edu.tw" || url.hostname === "crm.ntpu.edu.tw") {
       // 社工系（div#in_content、li 列表）與犯罪所（div.pageright、dl 列表）；第一個分類兩頁
-      const sw = url.hostname.startsWith("www.sw");
+      const sw = url.hostname.startsWith("sw.");
       const q = url.searchParams;
       const wrap = (inner: string) => (sw ? `<div id="in_content">${inner}</div>` : `<div class="pageright"><ol class="breadcrumb"><li>首頁</li></ol>${inner}</div>`);
       const page = (title: string, inner: string) => `<html><head><title>${title}-國立臺北大學</title></head><body>${wrap(inner)}</body></html>`;
@@ -333,7 +333,7 @@ export class FakeSites {
       }
       // 內容頁：課程資訊（社工系 38）是子頁連結清單
       if (sw && q.get("id") === "38") {
-        return html(page("課程資訊", `<ul><li><a href="${link(7001)}">學士班課程</a></li><li><a href="https://www.sw.ntpu.edu.tw/index.php?option=module&lang=cht&task=showlist&id=21">系主任的話</a></li></ul>`));
+        return html(page("課程資訊", `<ul><li><a href="${link(7001)}">學士班課程</a></li><li><a href="https://sw.ntpu.edu.tw/index.php?option=module&lang=cht&task=showlist&id=21">系主任的話</a></li></ul>`));
       }
       return html(page("系所頁面", `<div class="edit">${"系所介紹內容。".repeat(10)}</div><div class="backbox">上一頁</div>`));
     }
@@ -435,6 +435,19 @@ export class FakeSites {
       }
       // 內容頁：多數沒有標題
       return html(shell(`<div class="col-md-9"><h3 class="title"></h3><div id="content"><p>${"通訊工程學系介紹內容。".repeat(8)}</p></div></div>`));
+    }
+    if (url.hostname === "ee.ntpu.edu.tw") {
+      // 電機系：訊息公告兩頁；固定頁內容在麵包屑與頁尾註解之間
+      const q = url.searchParams;
+      const shell = (crumbs: string[], inner: string) => `<html><body><ul class="pull-left breadcrumb"><li>首頁</li>${crumbs.map((c) => `<li>${c}</li>`).join("")}</ul><!--=== End Breadcrumbs ===-->${inner}<!--=== Footer v2 ===--><div>頁尾</div></body></html>`;
+      if (q.get("page_id") === "2") {
+        const n = Number(q.get("n"));
+        return html(shell(["訊息公告"], `<div class="tab-content"><table><tbody><tr><td>2026年11月0${n}日</td><td><a href="https://ee.ntpu.edu.tw/?p=${7000 + n}">電機系公告 ${n}</a></td></tr></tbody></table></div><div>共 2 筆 / 2頁</div>`));
+      }
+      if (q.has("p")) {
+        return html(shell(["訊息公告"], `<div class="blog-grid"><h2 class="blog-grid-title-lg">電機系公告 ${Number(q.get("p")) - 7000}</h2><ul class="blog-grid-info"><li>十一月 1, 2026</li></ul><p>電機系公告內文。</p><a href="https://ee.ntpu.edu.tw/wp-content/uploads/a.pdf">附件</a></div>`));
+      }
+      return html(shell(["學生資訊", "碩士班", "課程規劃"], `<div class="col-md-9"><div class="tab-pane active" id="formdownload-0">${"電機系課程說明。".repeat(15)}</div><div class="tab-pane" id="formdownload-1">重複的分類</div></div><div class="col-md-3 sidebar-group">側邊選單</div>`));
     }
     if (url.hostname === "cms-carrier.ntpu.edu.tw" && url.pathname === "/uploads/_531a116c2f.pdf") {
       return new Response(makePdf("Aging and Community Research Center introduction. ".repeat(4)), { headers: { "content-type": "application/pdf" } });

@@ -377,7 +377,7 @@ export function parseRpageTab(html: string): string {
   return root.innerHTML;
 }
 
-// ── 社工系 www.sw.ntpu.edu.tw、犯罪學研究所 crm.ntpu.edu.tw（同一套 index.php?option=module 系統、版型不同；2026-11-14 加入）──
+// ── 社工系 sw.ntpu.edu.tw、犯罪學研究所 crm.ntpu.edu.tw（同一套 index.php?option=module 系統、版型不同；2026-11-14 加入）──
 // 列表 task=showlist&id=<分類>&pages=<頁>，內文 task=pageinfo&id=<編號>，附件 task=dfile&id=<編號>&i=<序號>。
 // 內容區：社工系 div#in_content；犯罪所 div.pageright（去掉麵包屑與「上一頁」）。
 
@@ -1326,6 +1326,77 @@ export function parseCePage(html: string, path: string, query?: Record<string, s
   return { title, bodyHtml: body.innerHTML };
 }
 
+// ── 電機工程學系 ee.ntpu.edu.tw（舊版 WordPress，沒有 REST API；2026-12-30 加入）────────────────────
+// 所有內容都在根路徑：列表 /?page_id=2&n=<頁>（訊息公告，含全部分類，每頁 15 則），內文 /?p=<編號>，
+// 固定頁 /?page_id=<編號>。來源以 rootPathOnly 限定只能抓 / 與登記的數字參數。
+
+const EE_ORIGIN = "https://ee.ntpu.edu.tw";
+const EE_DETAIL = /^https?:\/\/ee\.ntpu\.edu\.tw\/?\?p=(\d{1,7})$/;
+
+function eeNumber(id: string): number {
+  const n = Number(id.replace(/^ee/, ""));
+  if (!id.startsWith("ee") || !Number.isInteger(n) || n <= 0) throw new IngestionError("INTERNAL_ERROR", `ee id unknown: ${id}`);
+  return n;
+}
+
+export const eeSite: HtmlSite = {
+  origin: EE_ORIGIN,
+  listPath: "/",
+  detailPath: "/",
+
+  listRequest(page) {
+    const query = { page_id: "2", n: String(page) };
+    return { target: `/?${new URLSearchParams(query)}`, path: "/", method: "GET", query };
+  },
+
+  detailRequest(id) {
+    const query = { p: String(eeNumber(id)) };
+    return { target: `/?${new URLSearchParams(query)}`, path: "/", method: "GET", query };
+  },
+
+  detailUrl(id) {
+    return `${EE_ORIGIN}/?p=${eeNumber(id)}`;
+  },
+
+  parseList(html) {
+    const body = required(dom(html).querySelector("div.tab-content tbody"), "news table");
+    const items: ListItem[] = [];
+    for (const row of body.querySelectorAll("tr")) {
+      const a = row.querySelector("a[href]");
+      const m = EE_DETAIL.exec(a?.getAttribute("href") ?? "");
+      if (!a || !m) continue;
+      const d = /(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(row.text);
+      items.push({ id: `ee${m[1]!.padStart(7, "0")}`, title: clean(a.text), date: d ? taiwanDate(`${d[1]}-${d[2]}-${d[3]}`) : "" });
+    }
+    const total = required(/共\s*\d+\s*筆\s*\/\s*(\d{1,3})\s*頁/.exec(html)?.[1], "page count");
+    return { items, external: 0, totalPages: Number(total) };
+  },
+
+  parseDetail(html) {
+    const post = required(dom(html).querySelector("div.blog-grid"), "div.blog-grid");
+    const title = clean(required(post.querySelector("h2.blog-grid-title-lg")?.text, "post title"));
+    for (const el of post.querySelectorAll("h2.blog-grid-title-lg, ul.blog-grid-info, div.addthis_sharing_toolbox, script, style")) el.remove();
+    const files = post.querySelectorAll("a[href]").filter((a) => FILE_EXT.test(a.getAttribute("href") ?? ""));
+    return { title, date: "", bodyHtml: post.innerHTML, attachments: collectFiles(files, `${EE_ORIGIN}/`, (a) => a.text) };
+  },
+};
+
+/**
+ * 電機系固定頁：麵包屑與頁尾註解之間的內容，去掉側邊選單、留言表單；表單下載的分類頁籤與「全部」重複，只留「全部」。
+ * 標題用麵包屑（三層以上去掉第一層）：大學部、碩士班各有同名的〈課程規劃〉。
+ */
+export function parseEePage(html: string): { title: string; bodyHtml: string } {
+  const crumbs = dom(html).querySelectorAll("ul.breadcrumb li").map((li) => clean(li.text)).filter((t) => t && t !== "首頁");
+  const parts = crumbs.length > 2 ? crumbs.slice(1) : crumbs;
+  const start = html.indexOf("<!--=== End Breadcrumbs ===-->");
+  const end = html.indexOf("<!--=== Footer", start);
+  const root = dom(required(start >= 0 && end > start ? html.slice(start, end) : null, "page body"));
+  for (const el of root.querySelectorAll("script, style, div.sidebar-group, div.comment-respond")) el.remove();
+  // 其他頁籤連同按鈕保留：htmlToText 以按鈕判斷頁籤在官網上看不看得到
+  for (const el of root.querySelectorAll("div.tab-pane")) if (/^formdownload-[1-9]/.test(el.getAttribute("id") ?? "")) el.remove();
+  return { title: required(parts.join("：") || null, "page title"), bodyHtml: root.innerHTML };
+}
+
 // ── 財務金融英語碩士學位學程 GMBA www.gmba.ntpu.edu.tw（JSP，與語言中心同一家廠商、版型不同；2026-11-03 加入）──
 // 列表 news.jsp?npage=（每頁 12 則）只顯示月、日；內文頁 news_in.jsp?np_id=NP + 建立時間（毫秒），日期取自編號。
 
@@ -1828,9 +1899,10 @@ export const HTML_SITES = {
   "rebe-jsp": rebeSite,
   "csie-php": csieSite,
   "ce-php": ceSite,
+  "ee-wp": eeSite,
   "up-wp": wpSite("https://urbanplanning.ntpu.edu.tw", "up"),
   "inrm-wp": wpSite("https://inrm.ntpu.edu.tw", "inrm"),
-  "sw-module": moduleCmsSite({ origin: "https://www.sw.ntpu.edu.tw", newsLists: [5, 6, 7, 5430], idPrefix: "sw" }),
+  "sw-module": moduleCmsSite({ origin: "https://sw.ntpu.edu.tw", newsLists: [5, 6, 7, 5430], idPrefix: "sw" }),
   "crm-module": moduleCmsSite({ origin: "https://crm.ntpu.edu.tw", newsLists: [95, 78, 79], idPrefix: "crm" }),
   "econ-rpage": rpageSite({ origin: "https://econ.ntpu.edu.tw", siteNo: "1001", listCategory: 32, idPrefix: "econ" }),
   "mis-wp": misSite,

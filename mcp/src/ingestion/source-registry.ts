@@ -212,7 +212,7 @@ const moduleCmsPages = (ids: number[], extra: Record<string, string>[] = []) => 
   ...ids.map((id) => ({ option: "module", lang: "cht", task: "showlist", id: String(id) })),
   ...extra,
 ];
-/** 社會工作學系（www.sw.ntpu.edu.tw）：系所介紹、成員、學生事務、招生、系友、系務規章。 */
+/** 社會工作學系（sw.ntpu.edu.tw；2026-12 官網由 www.sw 改到這裡）：系所介紹、成員、學生事務、招生、系友、系務規章。 */
 const SW_PAGES = moduleCmsPages(
   [21, 4679, 3490, 30, 38, 3817, 1236, 96, 98, 97, 3806, 2948, 4037, 5441, 58, 6442, 6443, 763, 6444, 6445],
   [1, 2, 3].map((id) => ({ option: "members", lang: "cht", task: "showlist", id: String(id) })),
@@ -315,6 +315,13 @@ const CE_PAGES: { path: string; query: Record<string, string>; title: string }[]
     .map(([n, title]) => ({ path: "/mods/basic/content_left.php", query: { left: String(n) }, title })),
   { path: "/mods/basic/news.php", query: { news: "4" }, title: "課務訊息：一貫修讀學碩士學位申請" },
 ];
+
+/**
+ * 電機系（ee.ntpu.edu.tw）固定頁編號（2026-12-30 查選單）。不收只有圖片的頁面（教育目標與核心能力、修課流程、電資院館工程、系徽）、
+ * 課程查詢與校友留言表單、外部連結清單，以及沒有內容的分類頁。
+ */
+const EE_PAGE_IDS = [2040, 4294, 2192, 2197, 2195, 3858, 4173, 4175, 4359, 4311, 3864, 4315, 5251, 3894, 3898,
+  2315, 100, 4417, 4848, 4850, 4852, 4854];
 
 /**
  * 都市計劃研究所、自然資源與環境管理研究所（WordPress）的頁面編號：/index.php?rest_route=/wp/v2/pages 列出的已發布頁面，
@@ -658,6 +665,7 @@ export const UNIT_NAMES: Record<string, string> = {
   "computer-science": "電機資訊學院",
   csie: "資訊工程學系",
   ce: "通訊工程學系",
+  ee: "電機工程學系",
 };
 
 /**
@@ -1498,6 +1506,45 @@ const WEB_SOURCES: SourceDefinition[] = [
     freshness: DAILY,
   },
   {
+    // 電機系：訊息公告（全部分類，約 810 則、55 頁）；所有內容都在根路徑，見 rootPathOnly
+    id: "ee-announcements",
+    sourceUnit: "ee",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://ee.ntpu.edu.tw/?page_id=2",
+    newsUrlBase: "https://ee.ntpu.edu.tw",
+    origin: "https://ee.ntpu.edu.tw",
+    rootPathOnly: true,
+    allowedPathPrefixes: [],
+    entrypoints: ["/"],
+    queryRules: { "/": { page_id: /^2$/, n: /^\d{1,3}$/, p: /^\d{1,7}$/ } },
+    parser: "html-news",
+    adapter: { kind: "html-news", site: "ee-wp", maxDetailsPerRun: 60, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+    entityType: "announcement",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
+    id: "ee-site-pages",
+    sourceUnit: "ee",
+    sourceType: "official_web",
+    trustLevel: "official",
+    homepageUrl: "https://ee.ntpu.edu.tw/?page_id=53",
+    newsUrlBase: "https://ee.ntpu.edu.tw",
+    origin: "https://ee.ntpu.edu.tw",
+    rootPathOnly: true,
+    allowedPathPrefixes: [],
+    entrypoints: ["/"],
+    queryRules: { "/": { page_id: /^\d{1,5}$/ } },
+    parser: "html-pages",
+    adapter: { kind: "html-pages", site: "ee", pages: EE_PAGE_IDS.map((id) => ({ path: "/", query: { page_id: String(id) } })) },
+    entityType: "page",
+    enabled: true,
+    fetch: { ...HTML_FETCH, methods: ["GET"] },
+    freshness: DAILY,
+  },
+  {
     // 財政學系：/news 三個分類與 /data 分類頁文章清單的第一頁（翻頁走瀏覽器端 API，不使用）
     id: "finc-announcements",
     sourceUnit: "finc",
@@ -1535,7 +1582,7 @@ const WEB_SOURCES: SourceDefinition[] = [
     fetch: { ...HTML_FETCH, methods: ["GET"], maxResponseBytes: 8 * 1024 * 1024 },
     freshness: DAILY,
   },
-  ...moduleCmsSources("sw", "https://www.sw.ntpu.edu.tw", "sw-module", SW_PAGES),
+  ...moduleCmsSources("sw", "https://sw.ntpu.edu.tw", "sw-module", SW_PAGES),
   ...moduleCmsSources("crm", "https://crm.ntpu.edu.tw", "crm-module", CRM_PAGES),
   {
     // 社科院研究中心介紹（PDF，放在學校檔案伺服器）
