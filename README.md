@@ -1,6 +1,6 @@
 # NTPU AI Assistant
 
-國立臺北大學校務 AI 助理。單位目錄涵蓋 21 個行政與服務單位、7 個學院及其 35 個系所、學程和中心，共 68 個單位。各單位可查內容依來源而異。
+國立臺北大學校務 AI 助理。單位目錄涵蓋 21 個行政與服務單位、師資培育中心、4 個校級研究中心、7 個學院及其 35 個系所、學程和中心，共 68 個單位。各單位可查內容依來源而異。
 
 - 學院包括商學院、社會科學學院、法律學院、公共事務學院、電機資訊學院、人文學院及永續創新國際學院。
 - [MCP 來源與驗證](mcp/academic-sources.md)列出本次新增的 12 個單位。資料要在目標環境完成匯入後才可查詢。
@@ -58,7 +58,7 @@ Cloudflare Worker：ntpu-aia-api
   ├─ Durable Object（conversation state）
   └─ /api/* → Cloudflare Container（FastAPI + FAISS + BM25）
                   ├─ SYSTEM FAQ
-                  ├─ 63 單位 Router / Agent 工具呼叫
+                  ├─ 68 單位 Router / Agent 工具呼叫
                   └─ 設定的 LLM、Embedding、GPT Transcribe / TTS API
 ```
 
