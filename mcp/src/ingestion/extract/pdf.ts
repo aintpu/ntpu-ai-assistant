@@ -19,8 +19,12 @@ export const MAX_PDF_PAGES = 200;
 export async function pdfText(bytes: Uint8Array): Promise<PdfText> {
   const pdf = await getDocumentProxy(bytes.slice());
   const pages = pdf.numPages;
-  const result = await extractText(pdf, { mergePages: false });
-  const texts = (result.text as string[]).slice(0, MAX_PDF_PAGES);
+  let texts: string[];
+  try {
+    texts = ((await extractText(pdf, { mergePages: false })).text as string[]).slice(0, MAX_PDF_PAGES);
+  } finally {
+    await pdf.loadingTask.destroy(); // 釋放 PDF.js 的頁面與圖片快取（Worker 記憶體只有 128 MB）
+  }
   const text = texts
     .map((t, i) => `【第 ${i + 1} 頁】\n${t.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim()}`)
     .join("\n\n");

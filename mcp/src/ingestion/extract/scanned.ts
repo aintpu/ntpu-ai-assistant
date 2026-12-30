@@ -98,6 +98,14 @@ export function toGray(
 /** 取出前 maxPages 頁的整頁掃描圖。取不出（例如傳真格式）時 images 為空。 */
 export async function scannedPageImages(bytes: Uint8Array, maxPages: number): Promise<ScannedPages> {
   const pdf = await getDocumentProxy(bytes.slice());
+  try {
+    return await pageImages(pdf, maxPages);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
+async function pageImages(pdf: Awaited<ReturnType<typeof getDocumentProxy>>, maxPages: number): Promise<ScannedPages> {
   const images: ScannedPages["images"] = [];
   for (let page = 1; page <= Math.min(pdf.numPages, maxPages); page++) {
     let found: { data: ArrayLike<number>; width: number; height: number; channels: number }[];
@@ -112,6 +120,8 @@ export async function scannedPageImages(bytes: Uint8Array, maxPages: number): Pr
     if (!largest) continue;
     const g = toGray(largest.data, largest.width, largest.height, largest.channels);
     images.push({ page, png: grayPng(g.gray, g.width, g.height) });
+    found = [];
+    (await pdf.getPage(page)).cleanup(); // 這一頁解碼後的像素不留到下一頁
   }
   return { pages: pdf.numPages, images };
 }

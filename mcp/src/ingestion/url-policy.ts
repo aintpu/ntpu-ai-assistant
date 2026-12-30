@@ -70,13 +70,13 @@ export function assertUrlAllowed(url: URL, source: SourceDefinition): void {
     throw new IngestionError("URL_NOT_ALLOWED", `host not in allowlist: ${url.host}`);
   }
   const path = url.pathname;
-  // 電機系 WordPress 僅開放根路徑的已登錄數字參數，絕不把 / 當成路徑前綴。
-  if (path === "/" && isEeRoot(source)) {
-    for (const [key, value] of url.searchParams) {
-      if (!/^[0-9]{1,9}$/.test(value) || !source.queryRules?.["/"]?.[key]?.test(value)
-        || url.searchParams.getAll(key).length !== 1) {
-        throw new IngestionError("URL_NOT_ALLOWED", "unregistered EE query");
-      }
+  if (source.rootPathOnly) {
+    // 只有根路徑，而且一定要帶登記過的參數（不抓沒有參數的首頁）
+    const rules = source.queryRules?.["/"] ?? {};
+    const params = [...url.searchParams];
+    if (path !== "/") throw new IngestionError("URL_NOT_ALLOWED", `path not in allowlist: ${path}`);
+    if (params.length === 0 || !params.every(([name, value]) => rules[name]?.test(value))) {
+      throw new IngestionError("URL_NOT_ALLOWED", "root path needs registered query parameters");
     }
     return;
   }
@@ -158,11 +158,10 @@ function validateManualSource(source: SourceDefinition, fail: (why: string) => n
   }
 }
 
-function isEeRoot(source: SourceDefinition): boolean {
-  return source.sourceUnit === "ee" && source.origin === "https://ee.ntpu.edu.tw"
-    && source.entrypoints.includes("/") && Object.keys(source.queryRules?.["/"] ?? {}).length > 0
-    && !source.fetch.followRedirects;
-}
+/** 核准以 rootPathOnly 抓取的網站：電機系（使用者 2026-12-30 同意）。其他網站不得使用。 */
+const ROOT_PATH_ORIGINS = ["https://ee.ntpu.edu.tw"];
+/** rootPathOnly 的參數規則只能是固定數字，或限定位數的數字。 */
+const ROOT_PATH_QUERY = /^\^(?:\d+|\\d\{1,[1-7]\})\$$/;
 
 export function validateSourceDefinition(source: SourceDefinition): void {
   const fail = (why: string): never => {
@@ -183,14 +182,21 @@ export function validateSourceDefinition(source: SourceDefinition): void {
   if (!origin.hostname) fail("origin hostname is blank");
   if (origin.pathname !== "/" || origin.search || origin.hash) fail("origin must not contain a path");
   if (isDeniedHost(origin.hostname)) fail("origin host is denied");
-  if (!source.allowedPathPrefixes.length && !isEeRoot(source)) fail("allowedPathPrefixes is empty");
+  if (source.rootPathOnly) {
+    if (!ROOT_PATH_ORIGINS.includes(source.origin)) fail("rootPathOnly is not approved for this origin");
+    if (source.allowedPathPrefixes.length > 0) fail("rootPathOnly source must not have allowedPathPrefixes");
+    if (source.entrypoints.length !== 1 || source.entrypoints[0] !== "/") fail("rootPathOnly entrypoints must be /");
+    if (source.pathRules?.length) fail("rootPathOnly source must not have pathRules");
+    const rules = Object.values(source.queryRules?.["/"] ?? {});
+    if (rules.length === 0 || !rules.every((r) => ROOT_PATH_QUERY.test(r.source))) fail("rootPathOnly query rules must be digits only");
+  } else if (source.allowedPathPrefixes.length === 0) fail("allowedPathPrefixes is empty");
   for (const prefix of source.allowedPathPrefixes) {
     if (!prefix.startsWith("/") || prefix === "/" || prefix.includes("*")) {
       fail(`path prefix too broad: ${prefix}`);
     }
   }
   if (source.entrypoints.length === 0) fail("entrypoints is empty");
-  for (const path of source.entrypoints) {
+  for (const path of source.rootPathOnly ? [] : source.entrypoints) {
     try {
       resolveEntrypoint(source, path);
     } catch (err) {

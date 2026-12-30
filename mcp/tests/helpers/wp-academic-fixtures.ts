@@ -20,14 +20,6 @@ export function clStory(id: number, text = body, title = "申請公告") {
 
 export function academicFixture(url: URL): Response | undefined {
   const q = url.searchParams;
-  if (url.hostname === "ee.ntpu.edu.tw") {
-    if (q.has("p")) return html(`<div class="blog-grid"><h2 class="blog-grid-title-lg">申請公告</h2>${body}</div>`);
-    const page = q.get("page_id");
-    if (["1503", "1496", "1499", "4398", "1507", "1501", "1748"].includes(page ?? "")) {
-      return html(`<table><tbody><tr><td>2026年12月28日</td><td><a href="${url.origin}/?p=${page}1">申請公告</a></td></tr></tbody></table>`);
-    }
-    return html(`<title>系所介紹 | 電機系</title><div class="col-md-9 md-margin-bottom-40">${body}</div>`);
-  }
   if (!["www.cl.ntpu.edu.tw", "ipug.ntpu.edu.tw", "fach.ntpu.edu.tw"].includes(url.hostname)) return undefined;
   if (url.hostname === "www.cl.ntpu.edu.tw") {
     if (url.pathname === "/announcements-2/") return html(clTimeline([{ id: 9732 }]));

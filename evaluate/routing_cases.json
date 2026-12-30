@@ -929,6 +929,30 @@
     },
     {
       "id": "R116",
+      "question": "電機系的Capstone專題有什麼規定？",
+      "accept": [
+        "ee"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R117",
+      "question": "電機工程學系有哪些專任老師？",
+      "accept": [
+        "ee"
+      ],
+      "note": "不可歸通訊系或資工系"
+    },
+    {
+      "id": "R118",
+      "question": "電機系碩士班的課程規劃是什麼？",
+      "accept": [
+        "ee"
+      ],
+      "note": "不可歸教務處"
+    },
+    {
+      "id": "R119",
       "question": "人文學院院長是誰？",
       "accept": [
         "coh"
@@ -936,7 +960,7 @@
       "note": ""
     },
     {
-      "id": "R117",
+      "id": "R120",
       "question": "中文系有哪些專任教師？",
       "accept": [
         "cl"
@@ -944,7 +968,7 @@
       "note": ""
     },
     {
-      "id": "R118",
+      "id": "R121",
       "question": "歷史系碩士班有哪些必修課？",
       "accept": [
         "history"
@@ -952,7 +976,7 @@
       "note": ""
     },
     {
-      "id": "R119",
+      "id": "R122",
       "question": "應外系有哪些專任老師？",
       "accept": [
         "dafl"
@@ -960,7 +984,7 @@
       "note": ""
     },
     {
-      "id": "R120",
+      "id": "R123",
       "question": "民俗藝術與文化資產研究所如何申請入學？",
       "accept": [
         "fach"
@@ -968,7 +992,7 @@
       "note": ""
     },
     {
-      "id": "R121",
+      "id": "R124",
       "question": "ICSI 有哪些英語學位學程？",
       "accept": [
         "icsi"
@@ -976,7 +1000,7 @@
       "note": ""
     },
     {
-      "id": "R122",
+      "id": "R125",
       "question": "IPUG 的入學申請需要哪些文件？",
       "accept": [
         "ipug"
@@ -984,7 +1008,7 @@
       "note": ""
     },
     {
-      "id": "R123",
+      "id": "R126",
       "question": "AIAM 的課程有哪些？",
       "accept": [
         "aiam"
@@ -992,7 +1016,7 @@
       "note": ""
     },
     {
-      "id": "R124",
+      "id": "R127",
       "question": "SSDM 獎助學金如何申請？",
       "accept": [
         "ssdm"
@@ -1000,7 +1024,7 @@
       "note": ""
     },
     {
-      "id": "R125",
+      "id": "R128",
       "question": "ITCSL 的畢業資格是什麼？",
       "accept": [
         "itcsl"
@@ -1008,7 +1032,7 @@
       "note": ""
     },
     {
-      "id": "R126",
+      "id": "R129",
       "question": "華語中心的華語課程怎麼報名？",
       "accept": [
         "clc"
@@ -1016,7 +1040,7 @@
       "note": ""
     },
     {
-      "id": "R127",
+      "id": "R130",
       "question": "電機學系有哪些實驗室？",
       "accept": [
         "ee"
@@ -1024,7 +1048,7 @@
       "note": ""
     },
     {
-      "id": "R128",
+      "id": "R131",
       "question": "SHM 更名後的課程有哪些？",
       "accept": [
         "aiam"
@@ -1032,7 +1056,7 @@
       "note": "舊稱 SHM 歸 AIAM"
     },
     {
-      "id": "R129",
+      "id": "R132",
       "question": "GMBA 的招生條件是什麼？",
       "accept": [
         "gmba"
@@ -1040,7 +1064,7 @@
       "note": ""
     },
     {
-      "id": "R130",
+      "id": "R133",
       "question": "CLC 的課程如何註冊？",
       "accept": [
         "clc"
@@ -1048,7 +1072,7 @@
       "note": "華語中心不是語言中心"
     },
     {
-      "id": "R131",
+      "id": "R134",
       "question": "電機資訊學院電機系的專任師資有哪些？",
       "accept": [
         "ee"
@@ -1056,7 +1080,7 @@
       "note": "指名學系優先"
     },
     {
-      "id": "R132",
+      "id": "R135",
       "question": "永續創新國際學院的 GMBA 有哪些課程？",
       "accept": [
         "gmba"

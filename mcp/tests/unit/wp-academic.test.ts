@@ -29,13 +29,8 @@ describe("academic WordPress", () => {
     }
   });
 
-  it("reads EE dates and pagination without following off-site links", () => {
-    const list = newsSites.ee.parseList(`<table><tbody>
-      <tr><td>2026年3月8日</td><td><a href="https://ee.ntpu.edu.tw/?p=7436">招生</a></td></tr>
-      <tr><td><a href="https://other.example/?p=1">外部</a></td></tr></tbody></table>
-      <ul class="pagination"><li><a href="/?page_id=1503&n=20">末頁</a></li></ul>`);
-    expect(list).toEqual({ items: [{ id: "ee0007436", title: "招生", date: "2026-03-08" }], external: 1, totalPages: 20 });
-    expect(() => newsSites.ee.detailRequest("cl0007436")).toThrow();
+  it("rejects ids of another unit and hosts without a fixture", () => {
+    expect(() => newsSites.ipug.detailRequest("cl0007436")).toThrow();
     expect(academicFixture(new URL("https://other.example/"))).toBeUndefined();
   });
 

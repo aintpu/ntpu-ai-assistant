@@ -386,14 +386,16 @@ export const MIN_SOURCE_INTERVAL_SECONDS = 20 * 60 * 60;
 export const PENDING_RETRY_SECONDS = 15 * 60;
 
 /**
- * Cron 每 10 分鐘觸發一次，每次只挑一個「到期」的來源，避免單次執行超過 Cloudflare 的
- * 執行時間與 D1 查詢次數限制。從沒跑過的優先，其次是上次還有內文沒抓完的，再來是最久沒跑的；
- * 都還沒到期就回傳 null。
+ * 挑下一個要跑的來源（一次一個；整點排程會依序呼叫多次，見 index.ts）。從沒跑過的優先；
+ * pendingFirst 時其次是上次還有內文沒抓完的（待續），再來是到期、最久沒跑的。
+ * pendingFirst 為 false 時待續來源排在到期來源後面，避免少數待續來源佔滿額度，讓其他來源一直輪不到；
+ * 待續來源等超過 minIntervalSeconds 也算到期。都還沒到期就回傳 null。
  */
 export async function pickDueSource(
   store: CanonicalStore,
   now: string,
   minIntervalSeconds = MIN_SOURCE_INTERVAL_SECONDS,
+  pendingFirst = true,
 ): Promise<SourceDefinition | null> {
   const rows = new Map((await store.sourceSchedule()).map((r) => [r.id, r]));
   const nowMs = Date.parse(now);
@@ -403,11 +405,12 @@ export async function pickDueSource(
     if (source.adapter.kind === "attachments") continue;
     const row = rows.get(source.id);
     const at = row?.last_started_at ? Date.parse(row.last_started_at) : Number.NEGATIVE_INFINITY;
-    const pending = (row?.pending_count ?? 0) > 0;
+    const pending = (row?.pending_count ?? 0) > 0 && at <= nowMs - PENDING_RETRY_SECONDS * 1000;
     let rank: number;
     if (at === Number.NEGATIVE_INFINITY) rank = 0;
-    else if (pending && at <= nowMs - PENDING_RETRY_SECONDS * 1000) rank = 1;
+    else if (pending && pendingFirst) rank = 1;
     else if (at <= nowMs - minIntervalSeconds * 1000) rank = 2;
+    else if (pending) rank = 3;
     else continue;
     if (!best || rank < best.rank || (rank === best.rank && at < best.at)) best = { source, rank, at };
   }

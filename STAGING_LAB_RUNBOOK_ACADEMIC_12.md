@@ -1,12 +1,12 @@
 # 實驗室執行手冊：12 個學術單位 staging 部署、匯入與驗收
 
-- 分支 `codex/academic-units-12`，部署版本 `bed3ef9`，[Draft PR #123](https://github.com/aintpu/ntpu-ai-assistant/pull/123)
+- 分支 `codex/academic-units-12`，部署分支最新版本（須包含 `main` 的 `59b50b4`），[Draft PR #123](https://github.com/aintpu/ntpu-ai-assistant/pull/123)
 - 只動 staging：`ntpu-aia-ingest-staging`、`ntpu-aia-mcp-staging`、D1 `ntpu-aia-canonical-staging`、R2 `ntpu-aia-raw-staging`
 - 需要：Linux 或 macOS、Node.js 22、git、curl，以及可存取 `aintpu` Cloudflare 帳號的 Wrangler 登入
 
 **給執行的 Claude Code**：照本手冊逐步執行，用繁體中文回報。部署 staging 與匯入 staging 已由使用者同意；其他會改變雲端的動作要先問。登入 Cloudflare 由使用者自己完成。
 
-**不要做**：合併 PR（會自動部署正式站）、對 production 執行任何指令、刪除 D1/R2、改 `crons`、開 tunnel、放寬來源驗證、把密鑰貼到對話或紀錄。
+**不要做**：合併 PR（會自動發布正式版 AIA 網站與後端）、對 production 執行任何指令、刪除 D1/R2、改 `crons`、開 tunnel、放寬來源驗證、把密鑰貼到對話或紀錄。
 
 **為什麼不用 GitHub Actions**：2026-12-30 跑過一次，在 D1 migration 失敗（Cloudflare 7403，密鑰沒有 D1 權限），沒有部署任何東西。下面第 2 步執行的指令與該流程相同。
 
@@ -20,13 +20,13 @@
 ```bash
 git clone --branch codex/academic-units-12 https://github.com/aintpu/ntpu-ai-assistant.git ntpu-aia-academic-12
 cd ntpu-aia-academic-12/mcp
-git merge-base --is-ancestor bed3ef9 HEAD && git log -1 --oneline
+git merge-base --is-ancestor 59b50b4 HEAD && git log -1 --oneline
 node -v
 npm ci
 npm run check
 ```
 
-預期：Node 為 v22；測試 333 項通過、25 項略過。
+預期：Node 為 v22；測試 350 項通過、25 項略過。若 `git merge-base` 那行沒有印出版本，代表程式是舊的，先 `git pull`。
 
 ## 1. 確認帳號與權限（唯讀）
 
@@ -200,6 +200,7 @@ bash /tmp/import-source.sh history-announcements dafl-announcements ee-announcem
 ```
 
 - 每個來源最後一輪要是 `success` 且「待續 0」，才算所有分頁與內文都完成。
+- `ee-announcements` 約 810 則、每輪 60 則，約需 14 輪，要執行兩次腳本。
 - 跑滿 10 輪仍有待續：再執行同一個來源即可，已匯入的不會重抓。
 - `partial` 且待續 0：有個別頁面失敗，看錯誤訊息；暫時性錯誤重跑一次，仍失敗就記錄。
 - 中文系主機約兩成請求會回 HTTP 500，程式會自動重試最多 3 次。
@@ -219,7 +220,7 @@ npx wrangler d1 execute ntpu-aia-canonical-staging --remote --env staging --conf
 
 預期：除民藝所視連線結果外，其餘 23 個來源都是 `fresh`、`success`、`pending_count` 0、`active` 大於 0。整體 `status` 仍會是 `stale`，因為 staging 的舊來源沒有排程，屬正常。
 
-參考值（2026-12-30 官網）：`cl-announcements` 57 筆（列表 51 則加 6 個獨立頁）、`cl-site-pages` 18 筆、`ipug-site-pages` 28 筆、`ee-site-pages` 27 筆、`history-site-pages` 27 筆。
+參考值（2026-12-30 官網）：`cl-announcements` 57 筆（列表 51 則加 6 個獨立頁）、`cl-site-pages` 18 筆、`ipug-site-pages` 28 筆、`ee-site-pages` 22 筆、`history-site-pages` 27 筆。
 
 ### 6.2 重複資料與頁首頁尾
 
@@ -275,16 +276,13 @@ node /tmp/spotcheck.mjs
 
 這會產生 OpenAI 費用，執行前先確認。
 
-## 7. 正式發布前要先處理：排程被少數來源佔滿
+## 7. 正式發布前要先確認：排程修正已在正式站生效
 
-這不影響 staging（staging 沒有自動排程），在實驗室**不要動手修**，只需知道。
+這不影響 staging（staging 沒有自動排程），在實驗室只需知道。
 
-2026-12-30 查正式站 `/health`：124 個來源中有 97 個超過 24 小時沒執行，76 個不是 `fresh`。原因不是總額度不夠，現有來源每天約需 1,500 個請求，上限是每天 4,800 個：
+2026-12-30 查正式站 `/health`：124 個來源中有 97 個超過 24 小時沒執行。原因是 `crm-announcements`、`rebe-announcements` 的列表標題與內文標題本來就不同，每輪都重抓、永遠抓不完，又固定排在其他來源前面。
 
-- `crm-announcements` 有 62 則、`rebe-announcements` 有 36 則公告，列表標題與內文標題本來就不同，每次都被判定為「有變動」而重抓。
-- 兩者每輪上限是 60 與 30 則，永遠抓不完，一直是「待續」；而待續的來源固定排在到期的來源前面，每小時都先用掉大半額度。
-
-新增的來源抽查 144 則沒有這種差異（民藝所未查），但修好前就發布，新舊來源都可能更新緩慢。
+修正（[#124](https://github.com/aintpu/ntpu-ai-assistant/pull/124)）已合併到 `main`，也已包含在本分支。合併不會自動部署抓取 Worker；發布新單位前，先確認正式站已部署該修正，且過期的來源已恢復。
 
 ## 8. 收尾與還原
 

@@ -65,9 +65,9 @@ class AddedOfficeTests(unittest.TestCase):
 
     def test_academic_routing_cases_offline(self):
         cases = json.loads((ROOT / 'evaluate/routing_cases.json').read_text())['cases']
-        ids = {f'R{i}' for i in range(116, 133)}
+        ids = {f'R{i}' for i in range(116, 136)}
         selected = [case for case in cases if case['id'] in ids]
-        self.assertEqual(len(selected), 17)
+        self.assertEqual(len(selected), 20)
         for case in selected:
             with self.subTest(case=case['id']):
                 result = run_scope_guardrail(case['question'], {}, unavailable, retries=0)

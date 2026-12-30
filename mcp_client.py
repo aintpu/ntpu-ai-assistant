@@ -44,10 +44,9 @@ DEPT_TO_MCP_UNIT = {
     # 公共事務學院（new.ntpu.edu.tw/public-affairs）與所屬系所
     "copa": "public-affairs", "pa": "pa", "finc": "finc", "rebe": "rebe", "up": "up", "inrm": "inrm",
     # 電機資訊學院（new.ntpu.edu.tw/computer-science）、資訊工程學系、通訊工程學系
-    "coecs": "computer-science", "csie": "csie", "ce": "ce",
+    "coecs": "computer-science", "csie": "csie", "ce": "ce", "ee": "ee",
     "coh": "humanities", "cl": "cl", "history": "history", "dafl": "dafl", "fach": "fach",
     "icsi": "icsi", "ipug": "ipug", "aiam": "aiam", "ssdm": "ssdm", "itcsl": "itcsl", "clc": "clc",
-    "ee": "ee",
 }
 
 
@@ -165,10 +164,9 @@ DEPT_TO_MCP_PAGE_UNIT = {
     "soc": "sociology", "sw": "sw", "crm": "crm",
     "colaw": "law", "law": "lawdept",
     "copa": "public-affairs", "pa": "pa", "finc": "finc", "rebe": "rebe", "up": "up", "inrm": "inrm",
-    "coecs": "computer-science", "csie": "csie", "ce": "ce",
+    "coecs": "computer-science", "csie": "csie", "ce": "ce", "ee": "ee",
     "coh": "humanities", "cl": "cl", "history": "history", "dafl": "dafl", "fach": "fach",
     "icsi": "icsi", "ipug": "ipug", "aiam": "aiam", "ssdm": "ssdm", "itcsl": "itcsl", "clc": "clc",
-    "ee": "ee",
 }
 
 

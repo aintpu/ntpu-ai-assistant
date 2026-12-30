@@ -17,7 +17,7 @@ AIA 目錄共 63 個單位，MCP 設有 58 個單位的公告、63 個單位的�
 | [智慧永續發展與管理英語學士學位學程](https://ssdm.ntpu.edu.tw/home.jsp) | ssdm → ssdm | JSP |
 | [創新華語文教學學士學位學程](https://itcsl.ntpu.edu.tw/home.jsp) | itcsl → itcsl | JSP |
 | [華語中心](https://clc.ntpu.edu.tw/home.jsp?lang=tw) | clc → clc | JSP |
-| [電機工程學系](https://ee.ntpu.edu.tw/) | ee → ee | WordPress HTML 分類與固定頁 |
+| [電機工程學系](https://ee.ntpu.edu.tw/) | ee → ee | WordPress HTML 訊息公告與固定頁（`main` 的 #125 已加入，本次沿用） |
 
 - 各單位使用 `<MCP 代碼>-announcements`、`<MCP 代碼>-site-pages`。另有 `humanities-documents`。
 - GMBA 在商學院與永續創新國際學院共用既有來源，不重複匯入。SHM 是 AIAM 舊稱；華語中心 clc 與語言中心 lc 為不同單位。

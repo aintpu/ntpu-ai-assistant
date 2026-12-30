@@ -16,6 +16,7 @@ Status: Accepted（2026-10-08）
   **不用** Cloudflare `toMarkdown`：實測招生簡章只抽出一半文字、表格（系所考科）全部遺失。
 - 圖片 OCR：Workers AI `@cf/mistralai/mistral-small-3.1-24b-instruct`（實測讀得出中文海報、偶有錯字；比 Llama 4 Scout 少漏主標）。
 - 掃描型 PDF（平均每頁少於 30 字）第一階段只存檔名與連結（`extracted=false, note=scanned`），第二階段再辨識。
+- 2026-12-30：掃描 PDF 的解碼會超過 Worker 的 128 MB 記憶體上限，改為每輪合計最多辨識 1 份、每份前 2 頁；同一輪其餘的標記 `scanned`，之後逐輪補上。
 - 個人資料：沿用公告的 `personalDataReason`（模式 all）；命中者記入隔離區、不寫入正式資料，原始檔仍在 R2 可追溯。
 - 壞檔、加密、格式不符：只存檔名與連結並記錄原因，不重試；下載或 OCR 失敗一天內不重試。
 - 新增唯讀工具 `search_attachments`、`get_attachment`（R0、L0）。

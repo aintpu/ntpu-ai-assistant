@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "version": "1.4.0",
-  "last_updated": "2026-12-15",
+  "last_updated": "2026-12-30",
   "service": {
     "name_zh": "NTPU AI 智慧問答助理",
     "name_en": "NTPU AI Assistant",

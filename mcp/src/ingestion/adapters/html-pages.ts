@@ -30,7 +30,7 @@ import {
   parseFincPage,
   parsePaPage,
   parseRebePage,
-  parseWpPage, parseCsiePage, parseCePage,
+  parseWpPage, parseCsiePage, parseCePage, parseEePage,
   parseRpageTab,
   type RpageTab,
 } from "./html-sites";
@@ -234,7 +234,7 @@ function libraryListStep(source: SourceDefinition, svc: string, page: number, ca
   };
 }
 
-type SinglePageSite = AcademicHtmlSite | "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce";
+type SinglePageSite = AcademicHtmlSite | "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee";
 
 /** 企業永續發展研究中心的組織成員頁：資料在 data.json，官方連結指向顯示它的頁面。 */
 const CCS_DATA_PATH = "/backend/data.json";
@@ -258,6 +258,7 @@ const SINGLE_PAGE_PARSERS: Record<
   rebe: (text) => parseRebePage(text),
   wp: (text) => parseWpPage(text),
   csie: (text) => parseCsiePage(text),
+  ee: (text) => parseEePage(text),
   ce: (text, path, query) => parseCePage(text, path, query),
 };
 

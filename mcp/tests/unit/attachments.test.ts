@@ -5,6 +5,7 @@ import { getSource } from "../../src/ingestion/source-registry";
 import { assertRegistryValid } from "../../src/ingestion/source-registry";
 import { resolveRequestUrl } from "../../src/ingestion/url-policy";
 import { snippetAround } from "../../src/mcp/attachment-service";
+import { makePdf } from "../helpers/attachment-fixtures";
 
 const source = getSource("announcement-attachments")!;
 const CMS = "https://cms-carrier.ntpu.edu.tw/uploads/";
@@ -79,6 +80,29 @@ describe("attachment candidates and batches", () => {
     expect(targets).not.toContain(`${CMS}d1.pdf`);
     expect(plan.deferred).toBe(90 - 2 - 40);
     expect(plan.seen).toHaveLength(90 - 40);
+  });
+});
+
+describe("scanned PDF budget", () => {
+  it("one run OCRs at most maxScannedPerRun scanned PDFs, new ones and rescans together", async () => {
+    const files = ["old", "new1", "new2"].map((n) => ({ name: `${n}.pdf`, url: `${CMS}${n}.pdf` }));
+    const candidates = await attachmentCandidates([row("oaa", files)]);
+    const old = new Set([`oaa:${candidates[0]!.id}`]);
+    const plan = await attachmentsAdapter.plan!(source, "2026-12-30T00:00:00.000Z", {
+      announcementAttachments: async () => [row("oaa", files)],
+      handledKeys: async () => old,
+      scannedKeys: async () => old,
+      recentlyFailedTargets: async () => new Set<string>(),
+    });
+    expect(plan.steps).toHaveLength(3);
+    const ctx = { ai: { run: async () => ({ response: "x" }) } } as unknown as Parameters<(typeof plan.steps)[0]["handle"]>[1];
+    const notes: unknown[] = [];
+    for (const s of plan.steps) {
+      const out = await s.handle(makePdf(""), ctx);
+      notes.push((out.records[0]!.payload as { note: unknown }).note);
+    }
+    // 第一份用掉額度（空白頁取不出圖）；其餘維持 scanned，留給之後的執行
+    expect(notes).toEqual(["scanned_unsupported", "scanned", "scanned"]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fetchSource } from "../../src/ingestion/fetch-source";
 import { getSource, assertRegistryValid, SOURCES } from "../../src/ingestion/source-registry";
-import { isDeniedHost, resolveEntrypoint, validateSourceDefinition } from "../../src/ingestion/url-policy";
+import { assertUrlAllowed, resolveRequestUrl, isDeniedHost, resolveEntrypoint, validateSourceDefinition } from "../../src/ingestion/url-policy";
 import type { SourceDefinition } from "../../src/ingestion/types";
 import { FixedClock } from "../helpers/fixtures";
 
@@ -33,6 +33,30 @@ describe("source registry", () => {
     ["no size limit", { fetch: { ...ord.fetch, maxResponseBytes: 0 } }],
   ])("rejects a source with %s", (_name, overrides) => {
     expect(() => validateSourceDefinition(withSource(overrides as Partial<SourceDefinition>))).toThrow();
+  });
+});
+
+describe("rootPathOnly (only the Department of Electrical Engineering)", () => {
+  const ee = SOURCES.find((s) => s.id === "ee-announcements")!;
+
+  it.each([
+    ["another site", { origin: "https://finc.ntpu.edu.tw" }],
+    ["a path prefix", { allowedPathPrefixes: ["/wp-admin"] }],
+    ["another entrypoint", { entrypoints: ["/", "/xmlrpc.php"] }],
+    ["a path rule", { pathRules: [/^\/x$/] }],
+    ["no query rules", { queryRules: undefined }],
+    ["a non-numeric query rule", { queryRules: { "/": { s: /^.*$/ } } }],
+  ])("rejects %s", (_name, overrides) => {
+    expect(() => validateSourceDefinition({ ...ee, ...(overrides as Partial<SourceDefinition>) })).toThrow();
+  });
+
+  it("only reaches / with registered numeric parameters", () => {
+    expect(resolveRequestUrl(ee, { path: "/", query: { p: "7424" } }).href).toBe("https://ee.ntpu.edu.tw/?p=7424");
+    expect(() => resolveRequestUrl(ee, { path: "/" })).toThrow();
+    expect(() => resolveRequestUrl(ee, { path: "/", query: { p: "x" } })).toThrow();
+    expect(() => resolveRequestUrl(ee, { path: "/", query: { feed: "rss2" } })).toThrow();
+    expect(() => resolveRequestUrl(ee, { path: "/wp-admin/", query: { p: "1" } })).toThrow();
+    expect(() => assertUrlAllowed(new URL("https://ee.ntpu.edu.tw/wp-login.php?p=1"), ee)).toThrow();
   });
 });
 
