@@ -2,7 +2,7 @@ import { CanonicalStore } from "../db/canonical-store";
 import { systemClock } from "../shared/clock";
 import { R2ManualInbox } from "./manual-inbox";
 import { R2RawArchive } from "./raw-archive";
-import { MAX_REQUESTS_PER_RUN, pickDueSource, runIngestion, type IngestionDeps, type IngestionRunSummary } from "./run-ingestion";
+import { MAX_REQUESTS_PER_RUN, MIN_SOURCE_INTERVAL_SECONDS, pickDueSource, runIngestion, type IngestionDeps, type IngestionRunSummary } from "./run-ingestion";
 import { assertRegistryValid, getSource } from "./source-registry";
 
 export interface IngestEnv {
@@ -60,8 +60,10 @@ export async function runScheduled(cron: string, deps: IngestionDeps, now: () =>
   let remaining = MAX_REQUESTS_PER_RUN;
   const summaries: IngestionRunSummary[] = [];
   while (summaries.length < MAX_SOURCES_PER_INVOCATION && remaining >= MIN_REQUESTS_FOR_NEXT_SOURCE && now() < deadline) {
-    // 挑到的來源開始時就記下 last_started_at，下一圈不會再挑到同一個
-    const source = await pickDueSource(deps.store, deps.clock.nowIso());
+    // 挑到的來源開始時就記下 last_started_at，下一圈不會再挑到同一個。
+    // 只有第一個名額讓待續來源優先，其餘先給到期的來源；沒有到期來源時，待續來源仍可用完剩餘額度。
+    const pendingFirst = summaries.length === 0;
+    const source = await pickDueSource(deps.store, deps.clock.nowIso(), MIN_SOURCE_INTERVAL_SECONDS, pendingFirst);
     if (!source) break;
     const summary = await runIngestion(deps, { sourceIds: [source.id], trigger: "scheduled", maxRequests: remaining });
     // 每次執行輸出一筆結構化摘要（規格 06 §25），不含回應內容或任何金鑰。

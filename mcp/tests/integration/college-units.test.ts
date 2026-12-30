@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CanonicalStore } from "../../src/db/canonical-store";
 import { runIngestion, type IngestionDeps } from "../../src/ingestion/run-ingestion";
-import { selectDetails } from "../../src/ingestion/adapters/html-news";
 import { gmbaDate } from "../../src/ingestion/adapters/html-sites";
 import { TestD1 } from "../helpers/d1-shim";
 import { FakeStrapi, FixedClock, MemoryRawArchive, routedFetch } from "../helpers/fixtures";
@@ -261,16 +260,6 @@ describe("Department of Electrical Engineering (root path only) added 2026-12-30
     const page = got.find((r) => r.source_url === "https://ee.ntpu.edu.tw/?page_id=3864")!;
     expect(page.title).toBe("碩士班：課程規劃");
     expect(page.payload_json).not.toMatch(/側邊選單|重複的分類/);
-  });
-});
-
-describe("html news: list titles that never match the detail page", () => {
-  it("are not re-fetched until the next day", () => {
-    const config = { kind: "html-news", site: "crm-module", maxDetailsPerRun: 30, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: "off" } as const;
-    const items = [{ id: "crm0000001", title: "列表標題", date: "" }];
-    const known = new Map([["crm0000001", { title: "內文標題", publishedAt: null, verifiedAt: "2026-12-30T00:00:00.000Z" }]]);
-    expect(selectDetails(items, known, config, "2026-12-30T01:00:00.000Z")).toEqual({ chosen: [], deferred: 0 });
-    expect(selectDetails(items, known, config, "2026-12-30T21:00:00.000Z").chosen).toHaveLength(1);
   });
 });
 

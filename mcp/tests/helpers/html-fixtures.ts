@@ -6,6 +6,8 @@ import { makePdf } from "./attachment-fixtures";
 export interface FakeNews {
   id: string;
   title: string;
+  /** 列表上顯示的標題；沒給就和內文標題相同。 */
+  listTitle?: string;
   /** YYYY-MM-DD */
   date: string;
   body: string;
@@ -30,7 +32,7 @@ export function libraryListHtml(items: FakeNews[], page: number, totalPages: num
       (n) => `<tr>
         <td data-title="標題："><a href="${
           n.external ? "https://www.canva.com/design/x" : `/singlehtml/${LIB_SVC};jsessionid=ABC123?cntId=${n.id}`
-        }" title="${n.title}">${n.title}</a></td>
+        }" title="${n.listTitle ?? n.title}">${n.listTitle ?? n.title}</a></td>
         <td data-title="發布日期："><span>${n.date}</span></td>
       </tr>`,
     )
@@ -61,7 +63,7 @@ export function lcListHtml(items: FakeNews[], totalPages: number): string {
     .map(
       (n) => `<div class="list">
         <div class="img"><img src="/uploads/news/tw/a.jpg"></div>
-        <div class="info"><div class="title"> ${n.title} </div><div class="date">${n.date.replaceAll("-", "/")}</div></div>
+        <div class="info"><div class="title"> ${n.listTitle ?? n.title} </div><div class="date">${n.date.replaceAll("-", "/")}</div></div>
         <div class="more_btn"><a href="${n.external ? "https://forms.gle/x" : `../news/news_in.jsp?np_no=${n.id}`}">MORE</a></div>
       </div>`,
     )

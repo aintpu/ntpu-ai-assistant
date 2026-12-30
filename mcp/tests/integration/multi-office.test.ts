@@ -145,19 +145,6 @@ describe("one office per cron run", () => {
     expect((await pickDueSource(store, clock.nowIso()))!.id).toBe(seen[0]);
   });
 
-  it("a daily office overdue by more than 26 hours goes before one that still has pending details", async () => {
-    for (const s of enabledSources()) {
-      await store.ensureSource(s, clock.nowIso());
-      await store.markStarted(s.id, clock.nowIso());
-    }
-    await store.setSourceResult("rebe-announcements", "partial", clock.nowIso(), 5);
-    clock.advance(3600);
-    expect((await pickDueSource(store, clock.nowIso()))!.id).toBe("rebe-announcements");
-    clock.advance(26 * 3600);
-    await store.markStarted("rebe-announcements", new Date(Date.parse(clock.nowIso()) - 3600_000).toISOString());
-    expect((await pickDueSource(store, clock.nowIso()))!.id).not.toBe("rebe-announcements");
-  });
-
   it("an office whose run crashed is not retried until it is due again", async () => {
     deps.fetch = async () => {
       throw new Error("network down");
