@@ -263,6 +263,65 @@ describe("Department of Electrical Engineering (root path only) added 2026-12-30
   });
 });
 
+describe("Teacher Education Center and university research centers added 2026-12-30", () => {
+  const news = (unit: string) =>
+    rows(unit)
+      .filter((r) => r.entity_type === "announcement")
+      .map((r) => [r.title, r.source_url, JSON.parse(r.payload_json).publishedAt]);
+
+  it("tec reads every list page, drops the view counter and overrides a generic page title", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["tec-announcements", "tec-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0, quarantined: 0 });
+    expect(news("tec")).toEqual([
+      ["師培公告 1", "https://tec.ntpu.edu.tw/announcement-detail.php?id=1", "2026-12-10T16:00:00.000Z"],
+      ["師培公告 2", "https://tec.ntpu.edu.tw/announcement-detail.php?id=2", "2026-12-11T16:00:00.000Z"],
+    ]);
+    const got = rows("tec");
+    const post = got.find((r) => r.stable_key === "tec:tec0000001")!;
+    expect(post.payload_json).not.toContain("瀏覽次數");
+    expect(JSON.parse(post.payload_json).attachments).toEqual([{ name: "簡章", url: "https://tec.ntpu.edu.tw/backend/uploads/posts/a.pdf" }]);
+    const faq = got.find((r) => r.source_url === "https://tec.ntpu.edu.tw/cus-page.php?slug=66")!;
+    expect(faq.title).toBe("實習問答");
+    expect(faq.payload_json).not.toMatch(/關鍵字搜尋|首頁/);
+  });
+
+  it("cgcss only takes the site's own news links", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["cgcss-announcements", "cgcss-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    expect(news("cgcss").map((n) => [n[0], n[1]])).toEqual([
+      ["永續公告 1383", "https://cgcss.ntpu.edu.tw/view.php?id=MTM4Mw=="],
+      ["永續公告 1384", "https://cgcss.ntpu.edu.tw/view.php?id=MTM4NA=="],
+    ]);
+    expect(rows("cgcss").some((r) => r.entity_type === "page")).toBe(true);
+  });
+
+  it("pubfin merges both lists, including the second content block, and dates come from the file name", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["pubfin-announcements", "pubfin-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    expect(news("pubfin").map((n) => [n[1], n[2]])).toEqual([
+      ["https://www.pubfin.ntpu.edu.tw/news_20170122-2.html", "2017-01-21T16:00:00.000Z"],
+      ["https://www.pubfin.ntpu.edu.tw/news_20170926.html", "2017-09-25T16:00:00.000Z"],
+      ["https://www.pubfin.ntpu.edu.tw/news_20201111.html", "2020-11-10T16:00:00.000Z"],
+    ]);
+    expect(rows("pubfin").find((r) => r.source_url.endsWith("/about3-5.html"))!.title).toBe("社會安全組");
+  });
+
+  it("haishan strips page-builder shortcodes", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["haishan-announcements", "haishan-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    expect(news("haishan")).toHaveLength(2);
+    const page = rows("haishan").find((r) => r.entity_type === "page")!;
+    expect(page.payload_json).not.toMatch(/vc_|JTND/);
+  });
+
+  it("ai4x takes the list from its JSON file and rejects slugs that are not plain names", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["ai4x-announcements", "ai4x-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    expect(news("ai4x")).toEqual([["中心正式營運", "https://ai4x.ntpu.edu.tw/zh/news/2026-08-01-center-launch.html", "2026-07-31T16:00:00.000Z"]]);
+    expect(rows("ai4x").find((r) => r.source_url.endsWith("/objectives.html"))!.title).toBe("成立目的");
+  });
+});
+
 describe("html news: one unparseable detail page", () => {
   it("is quarantined instead of failing the run, and is not re-fetched on the next run", async () => {
     const sites = new FakeSites();

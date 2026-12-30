@@ -259,6 +259,30 @@
       "phone": "02-8674-1111 #68882、#68883、#68884",
       "source": "https://ee.ntpu.edu.tw/?page_id=2195",
       "members": "https://ee.ntpu.edu.tw/?page_id=2192"
+    },
+    "tec": {
+      "phone": "02-8674-1111 #66910",
+      "source": "https://tec.ntpu.edu.tw/cus-page.php?slug=contact",
+      "members": "https://tec.ntpu.edu.tw/member.php"
+    },
+    "cgcss": {
+      "phone": "02-8674-1111 #66971",
+      "source": "https://cgcss.ntpu.edu.tw/page.php?id=236&ids=1",
+      "members": "https://cgcss.ntpu.edu.tw/page.php?id=1&ids=1"
+    },
+    "pubfin": {
+      "phone": "02-2502-1520 #27621",
+      "source": "https://www.pubfin.ntpu.edu.tw/contact.html",
+      "members": "https://www.pubfin.ntpu.edu.tw/member.html"
+    },
+    "haishan": {
+      "source": "https://haishan.ntpu.edu.tw/",
+      "members": "https://haishan.ntpu.edu.tw/members/"
+    },
+    "ai4x": {
+      "phone": "02-8674-1111 #66977",
+      "source": "https://ai4x.ntpu.edu.tw/zh/contact.html",
+      "members": "https://ai4x.ntpu.edu.tw/zh/members.html"
     }
   }
 }

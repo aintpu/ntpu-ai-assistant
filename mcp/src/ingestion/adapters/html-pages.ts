@@ -1,3 +1,4 @@
+import { parseAi4xPage, parsePubfinPage, parseTecPage } from "./centers";
 import { parse as parseHtml } from "node-html-parser";
 import { IngestionError, safeMessage } from "../../shared/errors";
 import { PageSchema } from "../../shared/schemas";
@@ -230,7 +231,7 @@ function libraryListStep(source: SourceDefinition, svc: string, page: number, ca
   };
 }
 
-type SinglePageSite = "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee";
+type SinglePageSite = "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee" | "tec" | "pubfin" | "ai4x";
 
 /** 企業永續發展研究中心的組織成員頁：資料在 data.json，官方連結指向顯示它的頁面。 */
 const CCS_DATA_PATH = "/backend/data.json";
@@ -252,6 +253,9 @@ const SINGLE_PAGE_PARSERS: Record<
   wp: (text) => parseWpPage(text),
   csie: (text) => parseCsiePage(text),
   ee: (text) => parseEePage(text),
+  tec: (text) => parseTecPage(text),
+  pubfin: (text) => parsePubfinPage(text),
+  ai4x: (text) => parseAi4xPage(text),
   ce: (text, path, query) => parseCePage(text, path, query),
 };
 
@@ -418,9 +422,10 @@ export const htmlPagesAdapter: Adapter = {
   start(source) {
     const cfg = source.adapter;
     if (cfg.kind !== "html-pages") throw new IngestionError("INTERNAL_ERROR", "wrong adapter");
-    if (cfg.site === "lc" || cfg.site === "gmba" || cfg.site === "ebrc" || cfg.site === "ccs" || cfg.site === "sociology" || cfg.site === "law" || cfg.site === "finc" || cfg.site === "pa" || cfg.site === "rebe" || cfg.site === "wp" || cfg.site === "csie" || cfg.site === "ce" || cfg.site === "ee") {
+    if (cfg.site === "lc" || cfg.site === "gmba" || cfg.site === "ebrc" || cfg.site === "ccs" || cfg.site === "sociology" || cfg.site === "law" || cfg.site === "finc" || cfg.site === "pa" || cfg.site === "rebe" || cfg.site === "wp" || cfg.site === "csie" || cfg.site === "ce" || cfg.site === "ee" || cfg.site === "tec" || cfg.site === "pubfin" || cfg.site === "ai4x") {
       const site = cfg.site;
-      if (cfg.pages.length === 0 || cfg.pages.length > 60 || !cfg.pages.every((p) => source.entrypoints.includes(p.path))) {
+      const allowed = (path: string) => source.entrypoints.includes(path) || (source.pathRules ?? []).some((r) => r.test(path));
+      if (cfg.pages.length === 0 || cfg.pages.length > 80 || !cfg.pages.every((p) => allowed(p.path))) {
         throw new IngestionError("URL_NOT_ALLOWED", `invalid ${site} pages for ${source.id}`);
       }
       return cfg.pages.map((p, i) => singlePageStep(source, site, p, i === cfg.pages.length - 1));
