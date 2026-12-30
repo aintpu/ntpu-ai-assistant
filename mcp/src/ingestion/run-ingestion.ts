@@ -3,6 +3,7 @@ import type { Clock } from "../shared/clock";
 import { errorCodeOf, IngestionError, safeMessage } from "../shared/errors";
 import { contentHash } from "../shared/hash";
 import { newId } from "../shared/ids";
+import { isManualSource } from "./types";
 import { adapterFor } from "./adapters";
 import type { KnownRecord, Step, StepContext } from "./adapters/types";
 import type { VisionModel } from "./extract/ocr";
@@ -19,6 +20,23 @@ const MAX_INVALID_RATIO = 0.2;
  * 子請求數有上限（付費方案 1000）；超過的內文留到下一次執行。
  */
 export const MAX_REQUESTS_PER_RUN = 200;
+/**
+ * 同一來源連續幾次逾時或無法連線（見 isUnreachable），就停止這個來源剩下的請求。整個網站連不上時，每頁都會等滿 timeoutMs：
+ * 22 頁約 7.7 分鐘、56 頁約 19.6 分鐘，可能超過 Cron 單次 15 分鐘上限而被終止，連結果都沒有寫入。
+ */
+export const MAX_CONSECUTIVE_UNREACHABLE = 3;
+/**
+ * Cloudflare 連不到來源主機（521 拒絕連線、522 連線逾時、523 無法到達）或等不到回應（524）時代為回的狀態碼，
+ * 不是官網自己的回應。其他 4xx／5xx（含 520）視為主機有回應。
+ */
+const UNREACHABLE_HTTP_STATUS: ReadonlySet<number> = new Set([521, 522, 523, 524]);
+
+/** 抓取階段的錯誤是否代表連不上官網（逾時、連線失敗，或上面四個狀態碼）。 */
+function isUnreachable(err: unknown): boolean {
+  if (!(err instanceof IngestionError)) return false;
+  if (err.code === "FETCH_HTTP_ERROR") return err.httpStatus !== undefined && UNREACHABLE_HTTP_STATUS.has(err.httpStatus);
+  return err.code === "FETCH_TIMEOUT" || err.code === "DEPENDENCY_UNAVAILABLE";
+}
 
 export interface IngestionDeps {
   store: CanonicalStore;
@@ -189,6 +207,8 @@ async function ingestSource(
   let fatalFailure = false;
   let failedSteps = 0;
   let requests = 0;
+  let unreachableInARow = 0;
+  let stoppedUnreachable = false;
 
   while (queue.length > 0) {
     if (requests >= maxRequests) {
@@ -196,6 +216,7 @@ async function ingestSource(
       break;
     }
     const step = queue.shift()!;
+    let unreachable = false;
     if (requests > 0 && source.fetch.minIntervalMs > 0) await sleep(source.fetch.minIntervalMs);
     requests++;
     const startedAt = clock.nowIso();
@@ -357,15 +378,25 @@ async function ingestSource(
         message: item.errorMessage,
       });
       if (step.fatal) fatalFailure = true;
+      // item.httpStatus 只有抓取成功才有值（失敗的狀態碼在 err.httpStatus）：處理階段的 DEPENDENCY_UNAVAILABLE
+      // （例如 Workers AI）不算連不上官網。人工整理檔讀 R2、不連網站，不適用。
+      unreachable = !isManualSource(source) && item.httpStatus === null && isUnreachable(err);
+    }
+    unreachableInARow = unreachable ? unreachableInARow + 1 : 0;
+    if (unreachableInARow >= MAX_CONSECUTIVE_UNREACHABLE && queue.length > 0) {
+      stoppedUnreachable = true;
+      item.errorMessage = `${item.errorMessage}; source stopped after ${unreachableInARow} consecutive timeouts/connection failures, ${queue.length} queued requests not sent`;
+      result.errors.at(-1)!.message = item.errorMessage;
     }
     item.finishedAt = clock.nowIso();
     await store.recordItem(item);
-    if (fatalFailure) break;
+    if (fatalFailure || stoppedUnreachable) break;
   }
 
   // 列表完整走完、且列表頁都成功，才判斷哪些資料從官網消失（規格 06 §37）。
   // 完整成功＝列表走完、每個請求都成功、沒有留到下一次的內文；只有完整成功才更新 last_success_at。
-  if (listComplete && !fatalFailure) {
+  // 連續逾時而提早停止時也不判斷：附件來源的 listComplete 在開始抓之前就可能是 true。
+  if (listComplete && !fatalFailure && !stoppedUnreachable) {
     result.missing += await store.markUnseen(source.id, runId, MISSING_RUNS_THRESHOLD, seenEntities);
     await store.pruneQuarantine(source.id, runId, seenQuarantine);
   }
@@ -375,7 +406,8 @@ async function ingestSource(
   } else {
     result.status = okSteps > 0 || result.published + result.unchanged > 0 ? "partial" : "failed";
   }
-  await store.setSourceResult(source.id, result.status, clock.nowIso(), result.deferred);
+  // 連不上而提早停止的來源不記待續，否則每小時都會優先重試；等下一次每日排程，沒抓的內文屆時會重新挑出。
+  await store.setSourceResult(source.id, result.status, clock.nowIso(), stoppedUnreachable ? 0 : result.deferred);
   result.requests = requests;
   return result;
 }
