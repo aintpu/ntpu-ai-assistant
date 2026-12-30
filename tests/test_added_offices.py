@@ -10,7 +10,7 @@ from conversation_guardrail import (
     OFFICE_NAMES, VALID_OFFICES, ConversationState, _normalize_office,
     run_scope_guardrail,
 )
-from office_catalog import FAQ_OFFICES
+from office_catalog import FAQ_OFFICES, MCP_ONLY_OFFICES
 from system_faq import QueryDomain, SystemFAQRetriever, should_route_system
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,8 +53,8 @@ class AddedOfficeTests(unittest.TestCase):
 
     def test_catalog_contract_and_state(self):
         self.assertEqual(set(FAQ_OFFICES), FAQ_UNITS)
-        self.assertEqual(len(VALID_OFFICES), 57)
-        for code, (zh, en, _) in FAQ_OFFICES.items():
+        self.assertEqual(len(VALID_OFFICES), 68)
+        for code, (zh, en, _) in {**FAQ_OFFICES, **MCP_ONLY_OFFICES}.items():
             with self.subTest(code=code):
                 self.assertEqual(OFFICE_NAMES[code], zh)
                 self.assertEqual(QueryDomain(code.upper()).value, code.upper())
@@ -62,6 +62,40 @@ class AddedOfficeTests(unittest.TestCase):
                 self.assertEqual(_normalize_office(en), code)
                 state = ConversationState.from_value({'active_office': code})
                 self.assertEqual(state.active_office, code)
+
+    def test_academic_routing_cases_offline(self):
+        cases = json.loads((ROOT / 'evaluate/routing_cases.json').read_text())['cases']
+        ids = {f'R{i}' for i in range(145, 162)}
+        selected = [case for case in cases if case['id'] in ids]
+        self.assertEqual(len(selected), 17)
+        for case in selected:
+            with self.subTest(case=case['id']):
+                result = run_scope_guardrail(case['question'], {}, unavailable, retries=0)
+                self.assertEqual(result.status, 'IN_SCOPE')
+                self.assertIn(result.office_hint, case['accept'])
+
+    def test_gmba_is_one_program_under_both_colleges(self):
+        from conversation_guardrail import _office_hierarchy
+        hierarchy = _office_hierarchy()
+        for college, label in [('icsi', 'ICSI'), ('cob', '商學院')]:
+            with self.subTest(college=college):
+                self.assertRegex(hierarchy, rf'{college}=[^；。]*gmba=')
+                query = f'{label} 的 GMBA 有哪些課程？'
+                def guess(*args, **kwargs):
+                    return json.dumps({'status': 'IN_SCOPE', 'office_hint': college,
+                                       'confidence': 0.95, 'reason': ''})
+                self.assertEqual(run_scope_guardrail(query, {}, guess, retries=0).office_hint, 'gmba')
+
+    def test_short_academic_codes_match_whole_words(self):
+        for query, code in [('CL師資', 'cl'), ('EE 課程', 'ee'), ('Department of History', 'history'),
+                            ('Chinese Language Center', 'clc'), ('Smart Healthcare Management', 'aiam')]:
+            with self.subTest(query=query):
+                self.assertEqual(run_scope_guardrail(query, {}, unavailable, retries=0).office_hint, code)
+        for query in ('class schedule', 'degree requirements', 'free clubs', 'weekly classes',
+                      'freshman', 'school history'):
+            with self.subTest(query=query):
+                self.assertNotIn(run_scope_guardrail(query, {}, unavailable, retries=0).office_hint,
+                                 {'cl', 'ee', 'aiam', 'history'})
 
     def test_explicit_office_routes_and_system_faq_does_not_intercept(self):
         retriever = SystemFAQRetriever(ROOT / 'system_content.json')

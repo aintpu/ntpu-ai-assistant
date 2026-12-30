@@ -1,18 +1,10 @@
 # NTPU AI Assistant
 
-國立臺北大學行政服務 AI 助理，現階段支援 21 個單位（校方列出的 19 個處室，加上既有通識教育中心與語言中心）：
+國立臺北大學校務 AI 助理。單位目錄涵蓋 21 個行政與服務單位、師資培育中心、4 個校級研究中心、7 個學院及其 35 個系所、學程和中心，共 68 個單位。各單位可查內容依來源而異。
 
-- 體育室
-- 通識教育中心
-- 語言中心
-- 教務處（僅法規辦法全文）
-- 學務處（僅法規辦法全文）
-- 人事室（差勤與勤休法規常見問答）
-- 總務處（營繕、事務、經管、出納、環境與文書常見問答）
-- 研究發展處、主計室、圖書館、資訊中心、國際事務處、進修暨推廣部、校友中心、永續辦公室、高等教育深耕計畫辦公室、秘書室、學術副校長室、行政副校長室、財務暨永續發展副校長室、校長室（2026-10-02 匯入 938 題 FAQ）
-
-> **架構轉換中**：依 AI4X MCP 規格，`mcp/` 正在建立「排程抓官網 → D1（含版本）→ 唯讀 MCP 工具」的新資料線，
-> 目前只有研究發展處公告，與正式站分開部署。說明見 [mcp/README.md](mcp/README.md)。
+- 學院包括商學院、社會科學學院、法律學院、公共事務學院、電機資訊學院、人文學院及永續創新國際學院。
+- [MCP 來源與驗證](mcp/academic-sources.md)列出本次新增的 12 個單位。資料要在目標環境完成匯入後才可查詢。
+- [MCP 維運說明](mcp/README.md)涵蓋定期抓取、R2 原始檔、D1 版本紀錄及唯讀查詢工具。
 
 新增 FAQ 沿用 `crawler_data/*_faq.md` → `CRAWLER_SOURCES` → FAISS/BM25 的既有流程。
 單位代碼與別名位於 `office_catalog.py`。原始 Excel 不修改。
@@ -66,7 +58,7 @@ Cloudflare Worker：ntpu-aia-api
   ├─ Durable Object（conversation state）
   └─ /api/* → Cloudflare Container（FastAPI + FAISS + BM25）
                   ├─ SYSTEM FAQ
-                  ├─ 21 單位 Router / Agent 工具呼叫
+                  ├─ 68 單位 Router / Agent 工具呼叫
                   └─ 設定的 LLM、Embedding、GPT Transcribe / TTS API
 ```
 

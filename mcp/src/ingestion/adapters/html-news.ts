@@ -97,7 +97,7 @@ function detailStep(source: SourceDefinition, site: HtmlSite, config: HtmlNewsCo
         title: detail.title || item.title,
         publishedAt: taiwanDateToIso(detail.date || item.date),
         bodyText: text,
-        attachments: [...detail.attachments].sort((a, b) =>
+        attachments: [...detail.attachments, ...(item.attachments ?? [])].sort((a, b) =>
           a.url === b.url ? a.name.localeCompare(b.name) : a.url < b.url ? -1 : 1,
         ),
         sourceUrl: site.detailUrl(item.id, item),

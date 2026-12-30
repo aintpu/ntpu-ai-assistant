@@ -255,6 +255,57 @@
       "source": "https://www.ce.ntpu.edu.tw/",
       "members": "https://www.ce.ntpu.edu.tw/mods/basic/content_top.php?top=26"
     },
+    "coh": {
+      "phone": "02-8674-1111 #66002～66005",
+      "source": "https://new.ntpu.edu.tw/humanities"
+    },
+    "cl": {
+      "phone": "02-8674-1111 #66707",
+      "source": "https://www.cl.ntpu.edu.tw/"
+    },
+    "history": {
+      "phone": "02-8674-1111 #66808",
+      "source": "https://history.ntpu.edu.tw/",
+      "members": "https://history.ntpu.edu.tw/page.php?id=103&ids=4"
+    },
+    "dafl": {
+      "phone": "02-8674-1111 #66606、#66607",
+      "source": "https://www.dafl.ntpu.edu.tw/",
+      "members": "https://www.dafl.ntpu.edu.tw/page.php?id=103&ids=1"
+    },
+    "fach": {
+      "phone": "02-8674-1111 #66803",
+      "source": "https://fach.ntpu.edu.tw/"
+    },
+    "icsi": {
+      "phone": "02-8674-1111 #67210",
+      "source": "https://www.icsi.ntpu.edu.tw/home.jsp",
+      "members": "https://www.icsi.ntpu.edu.tw/web/people/people2.jsp"
+    },
+    "ipug": {
+      "phone": "02-8674-1111 #67207",
+      "source": "https://ipug.ntpu.edu.tw/"
+    },
+    "aiam": {
+      "phone": "02-8674-1111 #67208",
+      "source": "https://aiam.ntpu.edu.tw/",
+      "members": "https://aiam.ntpu.edu.tw/web/people/staff.jsp"
+    },
+    "ssdm": {
+      "phone": "02-8674-1111 #66724",
+      "source": "https://ssdm.ntpu.edu.tw/home.jsp",
+      "members": "https://ssdm.ntpu.edu.tw/web/faculty/staff.jsp"
+    },
+    "itcsl": {
+      "phone": "02-8674-1111 #66643",
+      "source": "https://itcsl.ntpu.edu.tw/home.jsp",
+      "members": "https://itcsl.ntpu.edu.tw/web/about/about_teacher.jsp"
+    },
+    "clc": {
+      "phone": "02-8674-1111 #66484",
+      "source": "https://clc.ntpu.edu.tw/home.jsp?lang=tw",
+      "members": "https://clc.ntpu.edu.tw/web/about/about_teacher.jsp"
+    },
     "ee": {
       "phone": "02-8674-1111 #68882、#68883、#68884",
       "source": "https://ee.ntpu.edu.tw/?page_id=2195",

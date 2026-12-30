@@ -73,6 +73,17 @@ class QueryDomain(str, Enum):
     COECS = "COECS"  # 電機資訊學院（只有 MCP 資料）
     CSIE = "CSIE"  # 資訊工程學系
     CE = "CE"  # 通訊工程學系
+    COH = "COH"  # 人文學院
+    CL = "CL"  # 中國文學系
+    HISTORY = "HISTORY"  # 歷史學系
+    DAFL = "DAFL"  # 應用外語學系
+    FACH = "FACH"  # 民俗藝術與文化資產研究所
+    ICSI = "ICSI"  # 永續創新國際學院
+    IPUG = "IPUG"  # 城市治理英語碩士學位學程
+    AIAM = "AIAM"  # 人工智慧應用與管理英語碩士學位學程
+    SSDM = "SSDM"  # 智慧永續發展與管理英語學士學位學程
+    ITCSL = "ITCSL"  # 創新華語文教學學士學位學程
+    CLC = "CLC"  # 華語中心
     EE = "EE"  # 電機工程學系
     TEC = "TEC"  # 師資培育中心
     CGCSS = "CGCSS"  # 全球變遷與永續科學研究中心

@@ -9,7 +9,7 @@ import type { KnownRecord, Step, StepContext } from "./adapters/types";
 import type { VisionModel } from "./extract/ocr";
 import { fetchSource } from "./fetch-source";
 import { enabledSources, getSource } from "./source-registry";
-import type { FetchLike, ManualInbox, RawArchive, SourceDefinition } from "./types";
+import type { FetchLike, ManualInbox, RawArchive, RawSnapshot, SourceDefinition } from "./types";
 
 /** 連續幾次完整抓取都沒看到，才把資料標成 inactive。 */
 export const MISSING_RUNS_THRESHOLD = 3;
@@ -246,7 +246,18 @@ async function ingestSource(
     }
     try {
       // 1. 抓取（只會連到來源設定允許的網址）
-      const snapshot = await fetchSource(source, step.request, deps);
+      const fetchStep = async (retriesLeft: number): Promise<RawSnapshot> => {
+        try {
+          return await fetchSource(source, step.request, deps);
+        } catch (err) {
+          const retry = err instanceof IngestionError && err.httpStatus === 500 && retriesLeft > 0 && requests < maxRequests;
+          if (!retry) throw err;
+          await sleep(source.fetch.minIntervalMs);
+          requests++;
+          return fetchStep(retriesLeft - 1);
+        }
+      };
+      const snapshot = await fetchStep(source.fetch.retriesOn500 ?? 0);
       item.httpStatus = snapshot.httpStatus;
       item.rawHash = snapshot.rawHash;
       result.fetched++;

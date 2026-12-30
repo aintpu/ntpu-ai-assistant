@@ -1,3 +1,6 @@
+import { newsSites as wpNewsSites } from "./wp-academic";
+import { newsSites as jspNewsSites } from "./jsp-academic";
+import { newsSites as phpNewsSites } from "./php-academic";
 import { parse as parseHtml, type HTMLElement } from "node-html-parser";
 import { IngestionError } from "../../shared/errors";
 import { htmlToText } from "../html-text";
@@ -11,6 +14,8 @@ export interface ListItem {
   date: string;
   /** 內文頁路徑無法由編號推回時（資管所 WordPress 文章網址）由列表提供。 */
   path?: string;
+  /** 只出現在列表、內文頁沒有的檔案（中文系的公告海報）。 */
+  attachments?: { name: string; url: string }[];
 }
 
 export interface ListPage {
@@ -1884,6 +1889,9 @@ export function parseMisPage(html: string): { title: string; bodyHtml: string } 
 }
 
 export const HTML_SITES = {
+  ...wpNewsSites,
+  ...jspNewsSites,
+  ...phpNewsSites,
   "library-ewpt": librarySite,
   "lc-jsp": lcSite,
   "aacsb-php": aacsbSite,

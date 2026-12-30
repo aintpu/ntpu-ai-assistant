@@ -1022,6 +1022,142 @@
         "ai4x"
       ],
       "note": "不可歸研發處"
+    },
+    {
+      "id": "R145",
+      "question": "人文學院院長是誰？",
+      "accept": [
+        "coh"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R146",
+      "question": "中文系有哪些專任教師？",
+      "accept": [
+        "cl"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R147",
+      "question": "歷史系碩士班有哪些必修課？",
+      "accept": [
+        "history"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R148",
+      "question": "應外系有哪些專任老師？",
+      "accept": [
+        "dafl"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R149",
+      "question": "民俗藝術與文化資產研究所如何申請入學？",
+      "accept": [
+        "fach"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R150",
+      "question": "ICSI 有哪些英語學位學程？",
+      "accept": [
+        "icsi"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R151",
+      "question": "IPUG 的入學申請需要哪些文件？",
+      "accept": [
+        "ipug"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R152",
+      "question": "AIAM 的課程有哪些？",
+      "accept": [
+        "aiam"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R153",
+      "question": "SSDM 獎助學金如何申請？",
+      "accept": [
+        "ssdm"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R154",
+      "question": "ITCSL 的畢業資格是什麼？",
+      "accept": [
+        "itcsl"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R155",
+      "question": "華語中心的華語課程怎麼報名？",
+      "accept": [
+        "clc"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R156",
+      "question": "電機學系有哪些實驗室？",
+      "accept": [
+        "ee"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R157",
+      "question": "SHM 更名後的課程有哪些？",
+      "accept": [
+        "aiam"
+      ],
+      "note": "舊稱 SHM 歸 AIAM"
+    },
+    {
+      "id": "R158",
+      "question": "GMBA 的招生條件是什麼？",
+      "accept": [
+        "gmba"
+      ],
+      "note": ""
+    },
+    {
+      "id": "R159",
+      "question": "CLC 的課程如何註冊？",
+      "accept": [
+        "clc"
+      ],
+      "note": "華語中心不是語言中心"
+    },
+    {
+      "id": "R160",
+      "question": "電機資訊學院電機系的專任師資有哪些？",
+      "accept": [
+        "ee"
+      ],
+      "note": "指名學系優先"
+    },
+    {
+      "id": "R161",
+      "question": "永續創新國際學院的 GMBA 有哪些課程？",
+      "accept": [
+        "gmba"
+      ],
+      "note": "沿用既有 GMBA"
     }
   ]
 }

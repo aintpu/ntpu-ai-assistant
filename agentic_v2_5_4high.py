@@ -48,6 +48,7 @@ from conversation_guardrail import (
     clarification_text,
     detect_explicit_unsupported_intent,
     detect_service_entity_conflict,
+    named_academic_offices,
     redact_sensitive_text,
     resolution_scope_context,
     resolve_conversation,
@@ -2180,9 +2181,11 @@ _ORG_QUESTION_RE = re.compile(r"哪些組|幾個組|下設|組別|組織|分組|
 ORG_PAGE_TERMS = ("簡介", "行政團隊", "成員介紹", "組織")
 # 問單位的成立年份、歷史：〈歷史沿革〉頁寫得最完整。模型挑的關鍵字不一定含「沿革」
 # （2026-10-14 同一題「商學院成立於哪一年」，關鍵字「成立 年份」查不到、「成立 沿革」查得到）。
-_HISTORY_QUESTION_RE = re.compile(r"成立|創立|創校|創設|設立|哪一年|何時|歷史|沿革|由來|前身")
+_HISTORY_QUESTION_RE = re.compile(r"成立|創立|創校|創設|設立|哪一年|何時|歷史(?!學系|系|所)|沿革|由來|前身")
 HISTORY_PAGE_TERMS = ("沿革", "歷史")
-_NO_ATTACHMENT_UNITS = {"business", "mis", "dba", "coop", "acc", "stat", "lsm", "giib", "dma", "iemba", "gmba", "fintech", "ebrc", "ccs", "econ", "soc", "sw", "crm", "colaw", "law", "copa", "pa", "finc", "rebe", "up", "inrm", "coecs", "csie", "ce", "ee", "tec", "cgcss", "pubfin", "haishan", "ai4x"}
+_NO_ATTACHMENT_UNITS = {"business", "mis", "dba", "coop", "acc", "stat", "lsm", "giib", "dma", "iemba", "gmba", "fintech", "ebrc", "ccs", "econ", "soc", "sw", "crm", "colaw", "law", "copa", "pa", "finc", "rebe", "up", "inrm", "coecs", "csie", "ce",
+                        "cl", "history", "dafl", "fach", "icsi", "ipug", "aiam", "ssdm", "itcsl", "clc", "ee",
+                         "tec", "cgcss", "pubfin", "haishan", "ai4x"}
 # 問單位主管是誰：〈院長簡介〉〈行政團隊〉等官網頁面寫明現任，公告裡的「院長」多半是活動或來訪報導
 # （2026-10-14「商學院院長是誰」：「院長」出現在 129 則公告，前幾筆都是外校院長來訪，回答無法確認）。
 _HEAD_TITLE_RE = re.compile(r"(院長|所長|系主任|主任|處長|館長|執行長|主管)")
@@ -2744,7 +2747,9 @@ SYSTEM_STYLE = (
     "- 國立臺北大學社會學系、社會工作學系、犯罪學研究所相關業務（系所簡介、師資與行政人員、招生、課程與修業、實習、章程辦法與表格、論文、系友、最新消息等）\n"
     "- 國立臺北大學法律學院、法律學系相關業務（學院與學系簡介、師資、課程與修業規定、招生、公法／民事法／刑事法／財經法／勞動法／國際法／基礎法學等研究中心、比較法資料中心、能源環境與人類社會研究中心、交換與雙聯學位、獎助學金、學生事務、學生社團、最新消息、檔案庫等）\n"
     "- 國立臺北大學公共事務學院與所屬公共行政暨政策學系、財政學系、不動產與城鄉環境學系、都市計劃研究所、自然資源與環境管理研究所相關業務（學院與系所簡介、師資、招生、課程與修業規定、法規與表單、獎助學金、系友會、民意與選舉研究中心、期刊、最新消息、檔案庫等）\n"
-    "- 國立臺北大學電機資訊學院與所屬資訊工程學系、電機工程學系、通訊工程學系相關業務（學院與系所簡介、師資、招生、課程與修業規定、學分學程、專題、獎助學金、院博士班、產業碩士專班、人工智慧與資通訊技術研究中心、實驗室、最新消息、檔案庫等）\n"
+    "- 國立臺北大學電機資訊學院與所屬資訊工程學系、通訊工程學系、電機工程學系相關業務（學院與系所簡介、師資、招生、課程與修業規定、學分學程、專題、獎助學金、院博士班、產業碩士專班、人工智慧與資通訊技術研究中心、實驗室、最新消息、檔案庫等）\n"
+    "- 國立臺北大學人文學院與所屬中國文學系、歷史學系、應用外語學系、民俗藝術與文化資產研究所相關業務（師資、招生、修業規定、學術活動、最新消息、檔案庫等）\n"
+    "- 國立臺北大學永續創新國際學院（ICSI）、城市治理英語碩士學位學程（IPUG）、人工智慧應用與管理英語碩士學位學程（AIAM，原 SHM）、智慧永續發展與管理英語學士學位學程（SSDM）、創新華語文教學學士學位學程（ITCSL）、華語中心（CLC）相關業務（招生、師資、課程、獎學金、最新消息等）\n"
     "- 國立臺北大學金融科技暨綠色金融研究中心、電子商務研究中心、企業永續發展研究中心相關業務（中心介紹、成員、研究計畫、活動、ESG 評鑑與指數、課程、最新消息等）\n"
     "- 國立臺北大學師資培育中心相關業務（教育學程甄選、教育專業與專門課程、加科登記、教育實習、教師證、教師資格考與教甄資訊、師培計畫、表單下載、最新消息等）\n"
     "- 國立臺北大學校級研究中心：全球變遷與永續科學研究中心、財政暨金融研究中心、海山學研究中心、跨域人工智慧前瞻研究中心（AI4X）相關業務（中心介紹、組織、成員、研究計畫與成果、課程、活動、最新消息等）\n"
@@ -4638,9 +4643,10 @@ def _named_office(query: str):
     """問題裡明確寫到的單位（關鍵詞至少 3 字，例如「資管所」「會計系」）；寫到不只一個單位或沒寫回 None。"""
     # 只看單位名稱（以系、所、院、處、室、中心、館、部、學程結尾），不看業務關鍵詞：
     # 「金融系系主任…的電子郵件」的「電子郵件」是資訊中心的業務詞，不代表問題寫了資訊中心
-    found = {office for office, words in OFFICE_KEYWORDS.items() if office in DEPT_NAMES
+    found = {office for office, words in OFFICE_KEYWORDS.items() if office in DEPT_NAMES and office not in MCP_ONLY_OFFICES
              for w in (*words, DEPT_NAMES[office]) if len(str(w)) >= 3 and _UNIT_NAME_RE.search(str(w))
              and str(w) in (query or "")}
+    found.update(named_academic_offices(query or ""))
     return found.pop() if len(found) == 1 else None
 
 
@@ -4681,6 +4687,8 @@ def exclusive_keyword_office(query: str, chosen: str | None):
     if _EXCLUSIVE_KEYWORDS is None:
         _EXCLUSIVE_KEYWORDS = _build_exclusive_keywords()
     q = query or ""
+    if chosen in named_academic_offices(q):
+        return None
     if chosen and any(len(str(w)) >= 3 and str(w) in q for w in OFFICE_KEYWORDS.get(chosen, ())):
         return None
     hits = {}

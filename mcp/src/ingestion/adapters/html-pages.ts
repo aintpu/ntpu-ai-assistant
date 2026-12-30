@@ -1,3 +1,7 @@
+import { pageParsers as wpPageParsers } from "./wp-academic";
+import { pageParsers as jspPageParsers } from "./jsp-academic";
+import { pageParsers as phpPageParsers } from "./php-academic";
+import type { AcademicHtmlSite } from "../types";
 import { parseAi4xPage, parsePubfinPage, parseTecPage } from "./centers";
 import { parse as parseHtml } from "node-html-parser";
 import { IngestionError, safeMessage } from "../../shared/errors";
@@ -231,7 +235,7 @@ function libraryListStep(source: SourceDefinition, svc: string, page: number, ca
   };
 }
 
-type SinglePageSite = "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee" | "tec" | "pubfin" | "ai4x";
+type SinglePageSite = AcademicHtmlSite | "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee" | "tec" | "pubfin" | "ai4x";
 
 /** 企業永續發展研究中心的組織成員頁：資料在 data.json，官方連結指向顯示它的頁面。 */
 const CCS_DATA_PATH = "/backend/data.json";
@@ -241,6 +245,9 @@ const SINGLE_PAGE_PARSERS: Record<
   SinglePageSite,
   (html: string, path: string, query?: Record<string, string>) => { title: string; bodyHtml: string; url?: string; updatedAt?: string }
 > = {
+  ...wpPageParsers,
+  ...jspPageParsers,
+  ...phpPageParsers,
   lc: parseLcPage,
   gmba: parseGmbaPage,
   ebrc: parseGoogleSitesPage,
@@ -422,7 +429,7 @@ export const htmlPagesAdapter: Adapter = {
   start(source) {
     const cfg = source.adapter;
     if (cfg.kind !== "html-pages") throw new IngestionError("INTERNAL_ERROR", "wrong adapter");
-    if (cfg.site === "lc" || cfg.site === "gmba" || cfg.site === "ebrc" || cfg.site === "ccs" || cfg.site === "sociology" || cfg.site === "law" || cfg.site === "finc" || cfg.site === "pa" || cfg.site === "rebe" || cfg.site === "wp" || cfg.site === "csie" || cfg.site === "ce" || cfg.site === "ee" || cfg.site === "tec" || cfg.site === "pubfin" || cfg.site === "ai4x") {
+    if ("pages" in cfg && cfg.site !== "library" && cfg.site !== "pdf" && cfg.site !== "module-cms" && cfg.site !== "rpage") {
       const site = cfg.site;
       const allowed = (path: string) => source.entrypoints.includes(path) || (source.pathRules ?? []).some((r) => r.test(path));
       if (cfg.pages.length === 0 || cfg.pages.length > 80 || !cfg.pages.every((p) => allowed(p.path))) {
