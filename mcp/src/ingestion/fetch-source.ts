@@ -143,7 +143,7 @@ export async function fetchSource(
 
     if (!response.ok) {
       await response.body?.cancel();
-      throw new IngestionError("FETCH_HTTP_ERROR", `HTTP ${response.status}`);
+      throw new IngestionError("FETCH_HTTP_ERROR", `HTTP ${response.status}`, response.status);
     }
     const contentType = response.headers.get("content-type");
     const mediaType = (contentType ?? "").split(";")[0]!.trim().toLowerCase();

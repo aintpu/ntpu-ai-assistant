@@ -21,6 +21,7 @@ export class IngestionError extends Error {
   constructor(
     readonly code: IngestionErrorCode,
     message: string,
+    readonly httpStatus?: number,
   ) {
     super(message);
     this.name = "IngestionError";

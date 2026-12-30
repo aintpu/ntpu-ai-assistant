@@ -24,6 +24,7 @@ curl -s https://aia.mcp.ntpu.ai/health
 |---|---|---|
 | 某來源 `stale` | 學校網站暫時錯誤；或抓取一直失敗 | 查 D1 `ingestion_items` 最新幾筆的 `error_code`；暫時錯誤會在 15 分鐘後重試 |
 | `FETCH_HTTP_ERROR` / `DEPENDENCY_UNAVAILABLE` 持續 | 學校擋 Cloudflare 或改網址 | 確認官網是否改版；不要為了消除錯誤放寬 allowlist |
+| 錯誤訊息含 `source stopped after 3 consecutive timeouts/connection failures` | 整個官網從 Cloudflare 連不上（逾時、連線失敗，或 HTTP 521–524），抓取程式提早停止該來源 | 不需處理：已收錄資料照常提供，下一次每日排程會再試（公告附件是下一個半點）。連續多天才需確認官網 |
 | `quarantinedCount > 0` | 資料驗證不過（缺標題等） | 看 `ingestion_items` 隔離原因；**不可補造欄位或放寬驗證** |
 | 法規/FAQ 沒更新 | 人工整理檔沒有重新上傳 | `npm run manual:upload -- --env production`，等下一輪抓取 |
 | Cron 不觸發 | Cron 註冊異常 | 重新部署整個 `ntpu-aia-ingest`（2026-10-03 發生過，重新部署即恢復） |
@@ -37,7 +38,7 @@ npx wrangler d1 execute ntpu-aia-canonical --remote \
 
 ## 部署
 
-1. PR 合併到 `main` 只會跑 `mcp-ci.yml`（測試與 dry-run），**不會部署**。production 手動部署：`npx wrangler deploy -c wrangler.ingest.jsonc` / `-c wrangler.mcp.jsonc`；staging 用 GitHub Actions 的 **Deploy MCP to staging**。
+1. PR 合併到 `main` 只會跑 `mcp-ci.yml`（測試與 dry-run），**不會部署**。production 手動部署：`npx wrangler deploy --env production -c wrangler.ingest.jsonc` / `npx wrangler deploy --env production -c wrangler.mcp.jsonc`（一定要加 `--env production`：不加會用開發設定蓋掉同名的正式 Worker）；staging 用 GitHub Actions 的 **Deploy MCP to staging**。
 2. 部署後跑 smoke：`/health`、`tools/list` 有 8 個工具、每個 search 工具各查一次。
 3. 在 `docs/releases/` 新增一筆上線紀錄（範本見 `docs/releases/README.md`）。
 
