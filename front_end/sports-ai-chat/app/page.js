@@ -90,7 +90,7 @@ const LABELS = {
     welcome: "How can I help you?",
     coverageNote: "Covers administrative offices and some academic units; academic-unit coverage is expanding.",
     welcomeSub:
-      "Covers 40 units: administrative offices, General Education and Language centers, and the Colleges of Business and Social Sciences with their departments. See About for the full list.",
+      "Covers 57 units: administrative offices, the General Education, Language and Teacher Education centers, university research centers, and the Colleges of Business, Social Sciences, Law, Public Affairs, and Electrical Engineering and Computer Science with their departments. See About for the full list.",
     uploadTitle: "Upload image",
     inputLabel: "Type your question",
     sendLabel: "Send message",
