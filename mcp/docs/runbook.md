@@ -46,4 +46,7 @@ npx wrangler d1 execute ntpu-aia-canonical --remote \
 - 程式：Cloudflare 後台 Worker → Deployments → 回到上一個版本（或 `npx wrangler rollback --name <worker>`）。
 - 整個 MCP 合併：見 `../ROLLBACK.md`。
 - AIA 聊天機器人不再用 MCP：把 `MCP_ANNOUNCEMENTS` 設為 `0`，會改回本機資料。
-- D1、R2 資料不刪除；版本紀錄在 `record_versions`，原始回應在 R2 `raw/`。
+- D1 資料不刪除；版本紀錄在 `record_versions`，原始回應在 R2 `raw/`。
+- R2 原始檔有保留期限（使用者與老師 2026-12-30 同意），從抓取日起算：網頁 90 天、公告附件 365 天，由 R2 lifecycle 自動刪除，無法復原。
+  過期後 D1 的 `raw_snapshot_key` 仍在，但對應的原始檔可能已不存在。人工整理檔（`manual/` 與人工來源的 `raw/`）不設期限。
+- **新增來源後要重新產生並套用規則**，否則新來源的原始檔會一直保留：見 `scripts/r2-lifecycle.mts` 開頭的指令。
