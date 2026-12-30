@@ -111,7 +111,12 @@ function record(c: Candidate, doc: Omit<AttachmentDoc, "id" | "unit" | "postedBy
   };
 }
 
-function step(source: SourceDefinition, c: Candidate): Step {
+/** 整輪共用的掃描 PDF 額度：新附件與重新處理的合計。 */
+interface ScanBudget {
+  left: number;
+}
+
+function step(source: SourceDefinition, c: Candidate, scans: ScanBudget): Step {
   return {
     request: { target: c.url, path: c.path, method: "GET" },
     fatal: false,
@@ -126,10 +131,12 @@ function step(source: SourceDefinition, c: Candidate): Step {
           const cfg = source.adapter.kind === "attachments" ? source.adapter : null;
           if (!pdf.scanned) {
             doc = { method: "pdf", extracted: true, note: null, pages: pdf.pages, text: pdf.text };
-          } else if (!ctx.ai || !cfg) {
+          } else if (!ctx.ai || !cfg || scans.left <= 0) {
+            // 額度用完：先收檔名與連結、標記 scanned，之後的執行再辨識
             doc = { method: "none", extracted: false, note: "scanned", pages: pdf.pages, text: "" };
           } else {
             // 掃描型 PDF：逐頁取出掃描圖 OCR（最多前 maxOcrPagesPerPdf 頁）
+            scans.left--;
             const scan = await scannedPageImages(bytes, cfg.maxOcrPagesPerPdf);
             const parts: string[] = [];
             for (const img of scan.images) {
@@ -217,9 +224,10 @@ export const attachmentsAdapter: Adapter = {
     for (const c of rescans.slice(0, cfg.maxScannedPerRun)) {
       if (!batch.includes(c)) batch.push(c);
     }
+    const scans: ScanBudget = { left: cfg.maxScannedPerRun };
     const inBatch = new Set(batch.map((c) => c.id));
     return {
-      steps: batch.map((c) => step(source, c)),
+      steps: batch.map((c) => step(source, c, scans)),
       seen: candidates.filter((c) => !inBatch.has(c.id)).map((c) => ({ id: c.id, unit: c.unit })),
       deferred: pending.length - batch.filter((c) => !scannedKeys.has(`${c.unit}:${c.id}`)).length +
         Math.max(0, rescans.length - cfg.maxScannedPerRun),
