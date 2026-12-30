@@ -3,6 +3,7 @@ import type { Clock } from "../shared/clock";
 import { errorCodeOf, IngestionError, safeMessage } from "../shared/errors";
 import { contentHash } from "../shared/hash";
 import { newId } from "../shared/ids";
+import { isManualSource } from "./types";
 import { adapterFor } from "./adapters";
 import type { KnownRecord, Step, StepContext } from "./adapters/types";
 import type { VisionModel } from "./extract/ocr";
@@ -19,6 +20,13 @@ const MAX_INVALID_RATIO = 0.2;
  * 子請求數有上限（付費方案 1000）；超過的內文留到下一次執行。
  */
 export const MAX_REQUESTS_PER_RUN = 200;
+/**
+ * 同一來源連續幾次逾時或無法連線，就停止這個來源剩下的請求。整個網站連不上時，每頁都會等滿 timeoutMs：
+ * 22 頁約 7.7 分鐘、56 頁約 19.6 分鐘，可能超過 Cron 單次 15 分鐘上限而被終止，連結果都沒有寫入。
+ */
+export const MAX_CONSECUTIVE_UNREACHABLE = 3;
+/** fetchSource 收不到完整回應時的錯誤碼；HTTP 4xx／5xx 是主機有回應，不算。 */
+const UNREACHABLE_CODES: ReadonlySet<string | null> = new Set(["FETCH_TIMEOUT", "DEPENDENCY_UNAVAILABLE"]);
 
 export interface IngestionDeps {
   store: CanonicalStore;
@@ -189,6 +197,8 @@ async function ingestSource(
   let fatalFailure = false;
   let failedSteps = 0;
   let requests = 0;
+  let unreachableInARow = 0;
+  let stoppedUnreachable = false;
 
   while (queue.length > 0) {
     if (requests >= maxRequests) {
@@ -347,14 +357,24 @@ async function ingestSource(
       });
       if (step.fatal) fatalFailure = true;
     }
+    // httpStatus 只有抓取成功才有值：處理階段的 DEPENDENCY_UNAVAILABLE（例如 Workers AI）不算連不上官網。
+    // 人工整理檔讀 R2、不連網站，不適用。
+    const unreachable = !isManualSource(source) && item.httpStatus === null && UNREACHABLE_CODES.has(item.errorCode);
+    unreachableInARow = unreachable ? unreachableInARow + 1 : 0;
+    if (unreachableInARow >= MAX_CONSECUTIVE_UNREACHABLE && queue.length > 0) {
+      stoppedUnreachable = true;
+      item.errorMessage = `${item.errorMessage}; source stopped after ${unreachableInARow} consecutive timeouts/connection failures, ${queue.length} queued requests not sent`;
+      result.errors.at(-1)!.message = item.errorMessage;
+    }
     item.finishedAt = clock.nowIso();
     await store.recordItem(item);
-    if (fatalFailure) break;
+    if (fatalFailure || stoppedUnreachable) break;
   }
 
   // 列表完整走完、且列表頁都成功，才判斷哪些資料從官網消失（規格 06 §37）。
   // 完整成功＝列表走完、每個請求都成功、沒有留到下一次的內文；只有完整成功才更新 last_success_at。
-  if (listComplete && !fatalFailure) {
+  // 連續逾時而提早停止時也不判斷：附件來源的 listComplete 在開始抓之前就可能是 true。
+  if (listComplete && !fatalFailure && !stoppedUnreachable) {
     result.missing += await store.markUnseen(source.id, runId, MISSING_RUNS_THRESHOLD, seenEntities);
     await store.pruneQuarantine(source.id, runId, seenQuarantine);
   }
@@ -364,7 +384,8 @@ async function ingestSource(
   } else {
     result.status = okSteps > 0 || result.published + result.unchanged > 0 ? "partial" : "failed";
   }
-  await store.setSourceResult(source.id, result.status, clock.nowIso(), result.deferred);
+  // 連不上而提早停止的來源不記待續，否則每小時都會優先重試；等下一次每日排程，沒抓的內文屆時會重新挑出。
+  await store.setSourceResult(source.id, result.status, clock.nowIso(), stoppedUnreachable ? 0 : result.deferred);
   result.requests = requests;
   return result;
 }
