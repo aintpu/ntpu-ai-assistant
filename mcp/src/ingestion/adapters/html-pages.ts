@@ -2,6 +2,7 @@ import { pageParsers as wpPageParsers } from "./wp-academic";
 import { pageParsers as jspPageParsers } from "./jsp-academic";
 import { pageParsers as phpPageParsers } from "./php-academic";
 import type { AcademicHtmlSite } from "../types";
+import { dceCourseNumbers, parseBeoPage, parseDceCourse, parseIrPage } from "./office-sites";
 import { parseAi4xPage, parsePubfinPage, parseTecPage } from "./centers";
 import { parse as parseHtml } from "node-html-parser";
 import { IngestionError, safeMessage } from "../../shared/errors";
@@ -62,7 +63,25 @@ function linksOf(html: string, base: string): { name: string; url: string }[] {
   return out.slice(0, 500);
 }
 
-function groupStep(source: SourceDefinition, site: CollegeSiteKey, group: number, last: boolean): Step {
+/** 推廣教育組的防詐公告附了詐騙網址當例子：保留警語，不把網址提供給使用者。 */
+const SCAM_LINK = /<a\b[^>]*mlgbstock\.shop[^>]*>[\s\S]*?<\/a>|https?:\/\/mlgbstock\.shop[^\s<"']*/g;
+
+/** 課程頁一頁最多收幾門（2027-01-02 有 86 門）；超過時報錯，不默默少收。 */
+const MAX_COURSES = 150;
+
+function courseStep(source: SourceDefinition, n: string, last: boolean): Step {
+  const path = `/list.php?p=${n}`;
+  return {
+    request: { target: path, path: "/list.php", method: "GET", query: { p: n } },
+    fatal: false,
+    async handle(bytes) {
+      const course = parseDceCourse(decodeUtf8(bytes));
+      return { ...pageRecord(source, `dcecourse${n.padStart(6, "0")}`, path, course.title, course.bodyHtml, `${source.origin}/`), listComplete: last };
+    },
+  };
+}
+
+function groupStep(source: SourceDefinition, site: CollegeSiteKey, group: number, last: boolean, courses = false, titlePrefix = ""): Step {
   const spec: (typeof COLLEGE_SITES)[CollegeSiteKey] & { basePath?: string } = COLLEGE_SITES[site];
   const base = spec.basePath ?? "";
   const path = `${base}/page.php`;
@@ -70,7 +89,8 @@ function groupStep(source: SourceDefinition, site: CollegeSiteKey, group: number
     request: { target: `${path}?id=${group}&ids=1`, path, method: "GET", query: { id: String(group), ids: "1" } },
     fatal: false,
     async handle(bytes) {
-      const pages = parseCollegeGroup(decodeUtf8(bytes), group, spec.pagePrefix, base);
+      const html = decodeUtf8(bytes).replace(SCAM_LINK, "（詐騙網址，已移除）");
+      const pages = parseCollegeGroup(html, group, spec.pagePrefix, base);
       if (pages.length === 0) throw new IngestionError("PARSER_DRIFT", `page group ${group} has no tabs`);
       const records: AdapterRecord[] = [];
       const rejected: RejectedRecord[] = [];
@@ -85,7 +105,7 @@ function groupStep(source: SourceDefinition, site: CollegeSiteKey, group: number
           id: p.key,
           unit: source.sourceUnit,
           path: p.path,
-          title: p.title,
+          title: `${titlePrefix}${p.title}`,
           // 網站沒有提供修改時間：留空，不以抓取時間冒充來源修訂時間（老師建議 四-2）
           updatedAt: "",
           bodyText: body,
@@ -107,7 +127,10 @@ function groupStep(source: SourceDefinition, site: CollegeSiteKey, group: number
           publishedAt: null,
         });
       }
-      return { parsed: pages.length, records, rejected, skipped, listComplete: last };
+      const numbers = courses ? dceCourseNumbers(html) : [];
+      if (numbers.length > MAX_COURSES) throw new IngestionError("PARSER_DRIFT", `too many courses: ${numbers.length}`);
+      const next = numbers.map((n, i) => courseStep(source, n, last && i === numbers.length - 1));
+      return { parsed: pages.length, records, rejected, skipped, next, listComplete: last && next.length === 0 };
     },
   };
 }
@@ -235,7 +258,7 @@ function libraryListStep(source: SourceDefinition, svc: string, page: number, ca
   };
 }
 
-type SinglePageSite = AcademicHtmlSite | "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee" | "tec" | "pubfin" | "ai4x";
+type SinglePageSite = AcademicHtmlSite | "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee" | "tec" | "pubfin" | "ai4x" | "beo" | "ir";
 
 /** 企業永續發展研究中心的組織成員頁：資料在 data.json，官方連結指向顯示它的頁面。 */
 const CCS_DATA_PATH = "/backend/data.json";
@@ -263,6 +286,8 @@ const SINGLE_PAGE_PARSERS: Record<
   tec: (text) => parseTecPage(text),
   pubfin: (text) => parsePubfinPage(text),
   ai4x: (text) => parseAi4xPage(text),
+  beo: (text) => parseBeoPage(text),
+  ir: (text) => parseIrPage(text),
   ce: (text, path, query) => parseCePage(text, path, query),
 };
 
@@ -480,6 +505,9 @@ export const htmlPagesAdapter: Adapter = {
     if (groups.length === 0 || groups.length > 30 || !groups.every((g) => Number.isInteger(g) && g > 0 && g < 1000)) {
       throw new IngestionError("URL_NOT_ALLOWED", `invalid page groups for ${source.id}`);
     }
-    return groups.map((g, i) => groupStep(source, cfg.site, g, i === groups.length - 1));
+    if (cfg.courseGroup !== undefined && cfg.courseGroup !== groups.at(-1)) {
+      throw new IngestionError("INTERNAL_ERROR", `course group must be last for ${source.id}`);
+    }
+    return groups.map((g, i) => groupStep(source, cfg.site, g, i === groups.length - 1, g === cfg.courseGroup, cfg.titlePrefix));
   },
 };

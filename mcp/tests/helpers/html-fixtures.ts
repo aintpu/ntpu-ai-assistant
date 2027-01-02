@@ -474,6 +474,38 @@ export class FakeSites {
       }
       return html(`<body><div id="container"><div id="content"><h1>國際租稅金融組</h1><p>${"財政暨金融研究內容。".repeat(10)}</p></div></div></body>`);
     }
+    if (url.hostname === "beo.ntpu.edu.tw") {
+      const q = url.searchParams;
+      const right = (title: string, inner: string, top = "") => html(`<body><div class="right">${top}<div class="right_title"><h2>${title}</h2></div><div class="right_contentBg">${inner}</div></div></body>`);
+      if (q.get("dm_id") === "DM1644562594037") {
+        // 一般公告：兩頁
+        const n = Number(q.get("npage"));
+        return right("一般公告", `<div class="newsList"><a href="news_in.jsp?dm_id=DM1644562594037&np_no=NP179000000000${n}"><div class="news_date">2026.12.0${n}</div><div class="news_tit">雙語公告 ${n}</div></a></div><script>function goselectedpage(page) {}</script><a href="javascript:goselectedpage(2);">2</a>`);
+      }
+      if (q.get("dm_id") === "DM1646375198668") return right("", `<div class="newsList"><a href="train_in.jsp?cp_id=CP1785307333027"><div class="news_tit">教師培訓</div></a></div>`);
+      // 焦點專區：摘要裡也有連結
+      if (q.get("dm_id") === "DM1686731480177") return right("Podcast", `<div class="article_2_list"><a href="../focus/focus_in.jsp?cp_no=CP1773126613446"><div class="article_date">2026.03.10</div><div class="article_tit">節目上線</div><div class="article_text"><a href="https://example.com">收聽</a></div></a></div>`);
+      if (q.has("np_no")) return right("雙語公告", `<p>公告內文。</p><a href="/uploads/news/tw/a.pdf">附件</a><div class="btn_area"><input type="button" value="回上一頁"></div>`, `<div class="right_titleDate">2026.12.01</div>`);
+      if (q.has("cp_no") || url.pathname.endsWith("_in.jsp")) return right("專區文章", `<p>${"專區內文。".repeat(5)}</p>`);
+      if (url.pathname === "/web/download/download.jsp") return right("教師相關", `<div class="DownloadList"><div class="DownloadTit">${"全英語教學助理補助申請實施辦法".repeat(5)}</div><div class="DownlFile"><a href="/uploads/download/tw/b.pdf"><img src="x.png"></a></div></div>`);
+      if (["/web/news/news.jsp", "/web/train/train.jsp", "/web/focus/focus.jsp", "/web/course/course.jsp"].includes(url.pathname)) return right("分類", "");
+      return right("雙語化頁面", `<p>${"雙語化學習說明。".repeat(10)}</p>`);
+    }
+    if (url.hostname === "www.ir.ntpu.edu.tw") {
+      const shell = (title: string, inner: string) => html(`<body><section class="content-box"><ol class="breadcrumb"><li>首頁</li></ol><div class="widget-title"> <h5><img src="logo.png">${title}</h5></div>${inner}</section><footer>頁尾</footer></body>`);
+      if (url.pathname === "/news.php") return shell("最新消息", `<table><tr><td>2026-12-08 &nbsp;<a href="news_detail.php?id=741">校務研究公告</a></td></tr></table>`);
+      // 內文有多餘的結尾標籤，附件連結寫成 <a>…<a>
+      if (url.pathname === "/news_detail.php") return shell("校務研究公告", `</div></section></div><p>研討會說明。</p>檔案：<a href="uploads/file/a.pdf">附件1<a>&nbsp;|&nbsp;<a href="uploads/file/b.odt">附件2<a>`);
+      return shell("單位簡介", `<p>${"校務研究說明。".repeat(10)}</p>`);
+    }
+    if (url.hostname === "dce.ntpu.edu.tw") {
+      if (url.pathname === "/list.php") return html(`<body><div role="main"><p class="g-title" style="x">課程 ${url.searchParams.get("p")}</p><!-- <p>隱藏</p> --><p>開始日期：2027-01-09</p></div></div><p>${"課程說明。".repeat(12)}</p><footer>頁尾</footer></body>`);
+      const group = url.searchParams.get("id");
+      const body = group === "3"
+        ? `<table><tr><td><a href='list.php?p=946'>2027-02-22</a></td><td><a href='list.php?p=946'>學分班</a></td></tr><tr><td><a href='list.php?p=3352'>美語班</a></td></tr></table><!-- <a href='list.php?p=1'>舊課程</a> -->`
+        : `<a href="https://mlgbstock.shop/x">https://mlgbstock.shop/x</a>`;
+      return html(`<body><div class="main"><a href="#tabsNavigation1">分頁${group}</a><div class="tab-pane active" id="tabsNavigation1">${body}<p>${"推廣教育說明。".repeat(10)}</p></div></div><footer></footer></body>`);
+    }
     if (url.hostname === "ai4x.ntpu.edu.tw") {
       if (url.pathname === "/assets/data/news.zh.json") {
         return new Response(JSON.stringify({ items: [{ id: "2026-08-01-center-launch", title: "中心正式營運", publish_date: "2026-08-01" }, { id: "../secret", title: "不合法的代稱" }] }), { headers: { "content-type": "application/json; charset=utf-8" } });

@@ -90,6 +90,8 @@ class QueryDomain(str, Enum):
     PUBFIN = "PUBFIN"  # 財政暨金融研究中心
     HAISHAN = "HAISHAN"  # 海山學研究中心
     AI4X = "AI4X"  # 跨域人工智慧前瞻研究中心
+    BEO = "BEO"  # 雙語化學習辦公室
+    IR = "IR"  # 校務研究辦公室
     OTHER = "OTHER"
 
 
