@@ -125,7 +125,7 @@ function detailStep(source: SourceDefinition, site: HtmlSite, config: HtmlNewsCo
 
 /**
  * 伺服器端產生 HTML 的公告網站（圖書館、語言中心）。
- * 每次執行都翻完整個列表（判斷哪些公告還在），再依優先順序抓有限數量的內文，
+ * 每次執行都翻完整個列表（有 maxAgeDays 時只翻到期限為止；判斷哪些公告還在），再依優先順序抓有限數量的內文，
  * 其餘留到下一次；沒有變動的公告不重抓，只記為「仍在官網上」。
  */
 export const htmlNewsAdapter: Adapter = {
@@ -136,6 +136,10 @@ export const htmlNewsAdapter: Adapter = {
     const listed = new Map<string, ListItem>();
 
     const listCount = site.listCount ?? 1;
+    const isOld = (item: ListItem, since: string | undefined) => {
+      const at = since && item.date ? taiwanDateToIso(item.date) : "";
+      return at !== "" && at < since!;
+    };
     // 多個分類列表：一個翻完再翻下一個，全部走完才決定要抓哪些內文
     const listStep = (page: number, listIndex = 0): Step => ({
       request: site.listRequest(page, listIndex),
@@ -153,7 +157,11 @@ export const htmlNewsAdapter: Adapter = {
           skipped: list.external,
           seenIds: list.items.map((i) => i.id),
         };
-        if (page < list.totalPages) {
+        const since =
+          config.maxAgeDays === undefined ? undefined : new Date(Date.parse(ctx.nowIso) - config.maxAgeDays * 86_400_000).toISOString();
+        // 整頁都早於期限：這個分類後面只會更舊，不再翻（沒有日期的項目不當成過期）
+        const pastWindow = list.items.length > 0 && list.items.every((i) => isOld(i, since));
+        if (page < list.totalPages && !pastWindow) {
           if (page + 1 > MAX_LIST_PAGES) throw new IngestionError("PARSER_DRIFT", "list has too many pages");
           outcome.next = [listStep(page + 1, listIndex)];
           return outcome;
@@ -165,8 +173,10 @@ export const htmlNewsAdapter: Adapter = {
         // 列表走完：決定這次要抓哪些內文。
         const items = [...listed.values()];
         const known = await ctx.known(items.map((i) => i.id));
-        const { chosen, deferred } = selectDetails(items, known, config, ctx.nowIso, ctx.reverifyBefore);
+        const wanted = items.filter((i) => known.has(i.id) || !isOld(i, since));
+        const { chosen, deferred } = selectDetails(wanted, known, config, ctx.nowIso, ctx.reverifyBefore);
         outcome.listComplete = true;
+        outcome.listedSince = since;
         outcome.deferred = deferred;
         outcome.next = chosen.map((item) => detailStep(source, site, config, { ...item, title: clean(item.title) }));
         return outcome;

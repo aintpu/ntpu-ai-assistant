@@ -118,6 +118,48 @@ describe("College of Social Sciences departments added 2026-11-14", () => {
     expect(crm[0]!.source_url).toMatch(/^https:\/\/crm\.ntpu\.edu\.tw\/index\.php\?option=module&lang=cht&task=pageinfo&id=\d+$/);
   });
 
+  it("social work keeps only the past year: stops at the first page that is entirely older, and aged-out news stays active", async () => {
+    const clock = new FixedClock();
+    const ago = (days: number) => new Date(Date.parse(clock.nowIso()) - days * 86_400_000).toISOString().slice(0, 10);
+    // 分類 5 共四頁：新、跨期限、全部過期、不該翻到；其他分類一頁、過期
+    let list5: [number, string][][] = [
+      [[901, ago(1)], [902, ago(100)]],
+      [[903, ago(300)], [904, ago(400)]],
+      [[905, ago(500)], [906, ago(600)]],
+      [[907, ago(700)]],
+    ];
+    const dates = new Map(list5.flat().map(([id, d]) => [id, d]));
+    const listed: string[] = [];
+    deps.clock = clock;
+    deps.fetch = async (request: Request) => {
+      const q = new URL(request.url).searchParams;
+      const wrap = (inner: string) =>
+        new Response(`<html><head><title>x-國立臺北大學</title></head><body><div id="in_content">${inner}</div></body></html>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+      if (q.get("task") === "pageinfo") {
+        return wrap(`<div class="newstitle02">公告 ${q.get("id")}<h1>${dates.get(Number(q.get("id")))}</h1></div><div class="edit"><p>${"公告內文。".repeat(10)}</p></div>`);
+      }
+      const page = Number(q.get("pages") ?? 1);
+      listed.push(`${q.get("id")}:${page}`);
+      const items = q.get("id") === "5" ? list5[page - 1]! : ([[800, ago(900)]] as [number, string][]);
+      const pager = q.get("id") === "5" ? `<div class="pagenum"><a href="?pages=${list5.length}">末頁</a></div>` : "";
+      return wrap(`<ul>${items.map(([id, d]) => `<li><span class="date">${d}</span><a href="/index.php?option=module&lang=cht&task=pageinfo&id=${id}">公告 ${id}</a></li>`).join("")}</ul>${pager}`);
+    };
+    const run = () => runIngestion(deps, { sourceIds: ["sw-announcements"], trigger: "test" });
+    expect((await run()).status).toBe("success");
+    expect(listed).toEqual(["5:1", "5:2", "5:3", "6:1", "7:1", "5430:1"]);
+    const keys = () => rows("sw").map((r) => r.stable_key);
+    expect(keys()).toEqual(["sw:sw0000901", "sw:sw0000902", "sw:sw0000903"]);
+
+    // 100 天後 903 已超過一年、從列表上也看不到：保留；902 仍在期限內卻不見了：照常判為下架
+    clock.advance(100 * 86_400);
+    list5 = [[[901, dates.get(901)!]]];
+    for (let i = 0; i < 4; i++) {
+      await run();
+      clock.advance(86_400);
+    }
+    expect(keys()).toEqual(["sw:sw0000901", "sw:sw0000903"]);
+  });
+
   it("a module-cms news page without a title field falls back to the page <title>", async () => {
     const { HTML_SITES } = await import("../../src/ingestion/adapters/html-sites");
     const site = HTML_SITES["crm-module"];

@@ -612,7 +612,7 @@ function centerSources(): SourceDefinition[] {
   ];
 }
 
-function moduleCmsSources(unit: string, origin: string, site: "sw-module" | "crm-module", pages: Record<string, string>[]): SourceDefinition[] {
+function moduleCmsSources(unit: string, origin: string, site: "sw-module" | "crm-module", pages: Record<string, string>[], maxAgeDays?: number): SourceDefinition[] {
   const common = { sourceUnit: unit, sourceType: "official_web" as const, trustLevel: "official" as const, origin, enabled: true, fetch: { ...HTML_FETCH, methods: ["GET" as const] }, freshness: DAILY };
   return [
     {
@@ -624,7 +624,7 @@ function moduleCmsSources(unit: string, origin: string, site: "sw-module" | "crm
       entrypoints: ["/index.php"],
       queryRules: { "/index.php": MODULE_CMS_QUERY },
       parser: "html-news",
-      adapter: { kind: "html-news", site, maxDetailsPerRun: 60, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+      adapter: { kind: "html-news", site, maxDetailsPerRun: 60, maxAgeDays, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
       entityType: "announcement",
     },
     {
@@ -1728,7 +1728,8 @@ const WEB_SOURCES: SourceDefinition[] = [
     fetch: { ...HTML_FETCH, methods: ["GET"], maxResponseBytes: 8 * 1024 * 1024 },
     freshness: DAILY,
   },
-  ...moduleCmsSources("sw", "https://sw.ntpu.edu.tw", "sw-module", SW_PAGES),
+  // 社工系公告列表共 781 頁（2014 年起），超過一輪的請求上限，永遠翻不完；使用者 2027-01-02 決定只收最近一年。
+  ...moduleCmsSources("sw", "https://sw.ntpu.edu.tw", "sw-module", SW_PAGES, 365),
   ...moduleCmsSources("crm", "https://crm.ntpu.edu.tw", "crm-module", CRM_PAGES),
   {
     // 社科院研究中心介紹（PDF，放在學校檔案伺服器）
