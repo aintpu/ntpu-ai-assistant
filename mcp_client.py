@@ -48,6 +48,7 @@ DEPT_TO_MCP_UNIT = {
     "coh": "humanities", "cl": "cl", "history": "history", "dafl": "dafl", "fach": "fach",
     "icsi": "icsi", "ipug": "ipug", "aiam": "aiam", "ssdm": "ssdm", "itcsl": "itcsl", "clc": "clc",
     "tec": "tec", "cgcss": "cgcss", "pubfin": "pubfin", "haishan": "haishan", "ai4x": "ai4x",
+    "beo": "beo", "ir": "ir",
 }
 
 
@@ -123,6 +124,8 @@ DEPT_TO_MCP_RECORD_UNITS = {
     "pubfin": (None, None),
     "haishan": (None, None),
     "ai4x": (None, None),
+    "beo": (None, None),
+    "ir": (None, None),
 }
 
 
@@ -174,6 +177,7 @@ DEPT_TO_MCP_PAGE_UNIT = {
     "coh": "humanities", "cl": "cl", "history": "history", "dafl": "dafl", "fach": "fach",
     "icsi": "icsi", "ipug": "ipug", "aiam": "aiam", "ssdm": "ssdm", "itcsl": "itcsl", "clc": "clc",
     "tec": "tec", "cgcss": "cgcss", "pubfin": "pubfin", "haishan": "haishan", "ai4x": "ai4x",
+    "beo": "beo", "ir": "ir",
 }
 
 

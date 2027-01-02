@@ -334,6 +334,15 @@
       "phone": "02-8674-1111 #66977",
       "source": "https://ai4x.ntpu.edu.tw/zh/contact.html",
       "members": "https://ai4x.ntpu.edu.tw/zh/members.html"
+    },
+    "beo": {
+      "phone": "02-8674-1111 #66952",
+      "source": "https://beo.ntpu.edu.tw/web/about/contact.jsp",
+      "members": "https://beo.ntpu.edu.tw/web/about/administration.jsp"
+    },
+    "ir": {
+      "phone": "02-8674-1111 #66385、#66149",
+      "source": "https://www.ir.ntpu.edu.tw/"
     }
   }
 }

@@ -1704,6 +1704,8 @@ export const COLLEGE_SITES = {
   fintech: { origin: "https://www.aacsb.ntpu.edu.tw", basePath: "/fintech", idParam: "id", idPrefix: "f", pagePrefix: "fintechp", listPath: "/fintech/index.php", firstNumber: 1 },
   // 2026-12-30 加入：全球變遷與永續科學研究中心（列表解析見 centers.ts）
   cgcss: { origin: "https://cgcss.ntpu.edu.tw", idParam: "id", idPrefix: "cgcss", pagePrefix: "cgcssp", listPath: "/page.php", listQuery: { id: "228", ids: "1" }, firstNumber: 1 },
+  // 2027-01-02 加入：推廣教育組（只用內容頁；公告在「最新消息」分頁裡，課程頁見 office-sites.ts）
+  dce: { origin: "https://dce.ntpu.edu.tw", idParam: "id", idPrefix: "dce", pagePrefix: "dcep", listPath: "/page.php", firstNumber: 1 },
 } as const satisfies Record<string, CollegeSiteSpec>;
 
 export type CollegeSiteKey = keyof typeof COLLEGE_SITES;

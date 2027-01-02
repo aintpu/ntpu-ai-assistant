@@ -105,6 +105,8 @@ export interface HtmlNewsConfig {
     | "pubfin-html"
     | "haishan-wp"
     | "ai4x-html"
+    | "beo-jsp"
+    | "ir-php"
     | "up-wp"
     | "inrm-wp"
     | "sw-module"
@@ -166,9 +168,13 @@ export type ManualAdapterConfig = ManualRegulationsConfig | ManualRegulationCata
 export type HtmlPagesConfig =
   | {
       kind: "html-pages";
-      site: "aacsb" | "dba" | "coop" | "acc" | "stat" | "lsm" | "giib" | "dma" | "iemba" | "fintech" | "cgcss";
+      site: "aacsb" | "dba" | "coop" | "acc" | "stat" | "lsm" | "giib" | "dma" | "iemba" | "fintech" | "cgcss" | "dce";
       /** page.php?id= 的組別編號。 */
       groups: number[];
+      /** 推廣教育組：這一組（必須排最後）列出的課程頁也逐一收錄。 */
+      courseGroup?: number;
+      /** 併入上層單位的網站：分頁標題前加上自己的名稱。 */
+      titlePrefix?: string;
     }
   | {
       kind: "html-pages";
@@ -176,7 +182,7 @@ export type HtmlPagesConfig =
        * 一頁一筆的網站：語言中心、GMBA（JSP）、電子商務研究中心（Google 協作平台）、企業永續發展研究中心
        * （靜態 HTML；/backend/data.json 產生組織成員頁）。
        */
-      site: AcademicHtmlSite | "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee" | "tec" | "pubfin" | "ai4x";
+      site: AcademicHtmlSite | "lc" | "gmba" | "ebrc" | "ccs" | "sociology" | "law" | "finc" | "pa" | "rebe" | "wp" | "csie" | "ce" | "ee" | "tec" | "pubfin" | "ai4x" | "beo" | "ir";
       /**
        * 頁面（路徑＋查詢參數，例如 /web/qa/qa.jsp?dm_id=…）；路徑必須在 entrypoints，參數依 queryRules。
        * title：頁面本身的標題不足以辨識時（協作平台首頁的標題只有「臺北大學」）改用這個。

@@ -364,6 +364,50 @@ describe("Teacher Education Center and university research centers added 2026-12
   });
 });
 
+describe("Bilingual Education, Institutional Research and the Extension Education section added 2027-01-02", () => {
+  const news = (unit: string) =>
+    rows(unit)
+      .filter((r) => r.entity_type === "announcement")
+      .map((r) => [r.title, r.source_url, JSON.parse(r.payload_json).publishedAt]);
+
+  it("beo walks every section; undated training posts use the creation time in the id", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["beo-announcements", "beo-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0, quarantined: 0 });
+    expect(news("beo")).toEqual([
+      ["專區文章", "https://beo.ntpu.edu.tw/web/focus/focus_in.jsp?cp_no=CP1773126613446", "2026-03-09T16:00:00.000Z"],
+      ["雙語公告", "https://beo.ntpu.edu.tw/web/news/news_in.jsp?np_no=NP1790000000001", "2026-11-30T16:00:00.000Z"],
+      ["雙語公告", "https://beo.ntpu.edu.tw/web/news/news_in.jsp?np_no=NP1790000000002", "2026-11-30T16:00:00.000Z"],
+      ["專區文章", "https://beo.ntpu.edu.tw/web/train/train_in.jsp?cp_id=CP1785307333027", "2026-07-28T16:00:00.000Z"],
+    ]);
+    const post = JSON.parse(rows("beo").find((r) => r.stable_key === "beo:beon1790000000001")!.payload_json);
+    expect(post.attachments).toEqual([{ name: "附件", url: "https://beo.ntpu.edu.tw/uploads/news/tw/a.pdf" }]);
+    const download = rows("beo").find((r) => r.title === "雙語化學習辦公室下載專區：教師相關")!;
+    expect(JSON.parse(download.payload_json).links[0].name).toContain("全英語教學助理補助申請實施辦法");
+  });
+
+  it("ir survives unbalanced closing tags and unclosed attachment links", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["ir-announcements", "ir-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0, quarantined: 0 });
+    expect(news("ir")).toEqual([["校務研究公告", "https://www.ir.ntpu.edu.tw/news_detail.php?id=741", "2026-12-07T16:00:00.000Z"]]);
+    const post = JSON.parse(rows("ir").find((r) => r.entity_type === "announcement")!.payload_json);
+    expect(post.bodyText).toContain("研討會說明");
+    expect(post.bodyText).not.toContain("頁尾");
+    expect(post.attachments.map((a: { name: string }) => a.name)).toEqual(["附件1", "附件2"]);
+  });
+
+  it("dce belongs to eec: each listed course becomes one page, and the scam link is removed", async () => {
+    const summary = await runIngestion(deps, { sourceIds: ["dce-site-pages"], trigger: "test" });
+    expect(summary).toMatchObject({ status: "success", failed: 0 });
+    const got = rows("eec");
+    expect(got.filter((r) => r.source_url.includes("list.php")).map((r) => [r.title, r.source_url])).toEqual([
+      ["課程 946", "https://dce.ntpu.edu.tw/list.php?p=946"],
+      ["課程 3352", "https://dce.ntpu.edu.tw/list.php?p=3352"],
+    ]);
+    expect(got.map((r) => r.title)).toContain("推廣教育組－分頁3");
+    expect(got.map((r) => r.payload_json).join("")).not.toMatch(/mlgbstock|隱藏/);
+  });
+});
+
 describe("html news: one unparseable detail page", () => {
   it("is quarantined instead of failing the run, and is not re-fetched on the next run", async () => {
     const sites = new FakeSites();

@@ -2,6 +2,7 @@ import { sources as wpAcademicSources } from "./adapters/wp-academic";
 import { sources as jspAcademicSources } from "./adapters/jsp-academic";
 import { sources as phpAcademicSources } from "./adapters/php-academic";
 import { validateSourceDefinition } from "./url-policy";
+import { BEO_DETAIL_RULES, BEO_LIST_PATHS } from "./adapters/office-sites";
 import { ATTACHMENT_HOST, ATTACHMENT_PATH } from "./adapters/attachments";
 import { MIS_POST_PATH, MODULE_CMS_QUERY, RPAGE_DETAIL_PATH, SOC_NEWS_PATH, FINC_LISTS, PA_LISTS, PA_DETAIL_PATHS, REBE_LISTS, REBE_DETAIL_PATHS, CSIE_LISTS, CE_LISTS, WP_PATH } from "./adapters/html-sites";
 import { OFFICIALS } from "./officials";
@@ -612,6 +613,105 @@ function centerSources(): SourceDefinition[] {
   ];
 }
 
+// ── 雙語化學習辦公室、校務研究辦公室、推廣教育組（使用者 2027-01-02 指定）──────────────────────
+
+const BEO_PAGES = [
+  { path: "/web/about/about.jsp", query: { cp_id: "CP1643353403200" } },
+  { path: "/web/about/administration.jsp" },
+  { path: "/web/about/contact.jsp" },
+  ...Object.entries({ DM1644565683233: "教師相關", DM1644565675121: "學生相關", DM1644565694696: "其他", DM1675999687891: "表單" }).map(([id, name]) => ({
+    path: "/web/download/download.jsp",
+    query: { dm_id: id },
+    title: `雙語化學習辦公室下載專區：${name}`,
+  })),
+  ...Object.entries({ DM1644565487842: "校內連結", DM1644565487843: "校外連結" }).map(([id, name]) => ({
+    path: "/web/link/link.jsp",
+    query: { dm_id: id },
+    title: `雙語化學習辦公室相關網站：${name}`,
+  })),
+];
+
+/** 成果分享的內文頁只有照片，只收列表頁；rules_detail 是相關法規頁列出的全部 5 則。 */
+const IR_PAGES = [
+  ...["about", "rules", "share", "link"].map((p) => ({ path: `/${p}.php` })),
+  ...["734", "733", "714", "437", "435"].map((id) => ({ path: "/rules_detail.php", query: { id } })),
+];
+
+function officeSources(): SourceDefinition[] {
+  const get: FetchPolicy = { ...HTML_FETCH, methods: ["GET"] };
+  const base = { sourceType: "official_web" as const, trustLevel: "official" as const, enabled: true, fetch: get, freshness: DAILY };
+  const news = (site: "beo-jsp" | "ir-php") => ({
+    parser: "html-news" as const,
+    entityType: "announcement" as const,
+    adapter: { kind: "html-news" as const, site, maxDetailsPerRun: 60, reverifyAfterSeconds: 30 * 86_400, personalDataGuard: PERSONAL_DATA_GUARD },
+  });
+  const paths = (list: { path: string }[]) => [...new Set(list.map((p) => p.path))];
+  const beo = { ...base, sourceUnit: "beo", origin: "https://beo.ntpu.edu.tw", newsUrlBase: "https://beo.ntpu.edu.tw" };
+  const ir = { ...base, sourceUnit: "ir", origin: "https://www.ir.ntpu.edu.tw", newsUrlBase: "https://www.ir.ntpu.edu.tw" };
+  const beoNews = [...BEO_LIST_PATHS, ...Object.keys(BEO_DETAIL_RULES)];
+  const irNews = ["/news.php", "/news_detail.php"];
+  return [
+    {
+      ...beo,
+      ...news("beo-jsp"),
+      id: "beo-announcements",
+      homepageUrl: `${beo.origin}/web/news/news.jsp`,
+      allowedPathPrefixes: beoNews,
+      entrypoints: beoNews,
+      queryRules: {
+        ...Object.fromEntries(BEO_LIST_PATHS.map((p) => [p, { dm_id: /^DM\d{13}$/, npage: /^[1-9]\d{0,2}$/ }])),
+        ...BEO_DETAIL_RULES,
+      },
+    },
+    {
+      ...beo,
+      id: "beo-site-pages",
+      homepageUrl: `${beo.origin}/home.jsp?lang=tw`,
+      allowedPathPrefixes: paths(BEO_PAGES),
+      entrypoints: paths(BEO_PAGES),
+      queryRules: { "/web/about/about.jsp": { cp_id: /^CP\d{13}$/ }, "/web/download/download.jsp": { dm_id: /^DM\d{13}$/ }, "/web/link/link.jsp": { dm_id: /^DM\d{13}$/ } },
+      parser: "html-pages",
+      adapter: { kind: "html-pages", site: "beo", pages: BEO_PAGES },
+      entityType: "page",
+    },
+    {
+      ...ir,
+      ...news("ir-php"),
+      id: "ir-announcements",
+      homepageUrl: `${ir.origin}/news.php`,
+      allowedPathPrefixes: irNews,
+      entrypoints: irNews,
+      queryRules: { "/news_detail.php": { id: /^\d{1,7}$/ } },
+    },
+    {
+      ...ir,
+      id: "ir-site-pages",
+      homepageUrl: `${ir.origin}/`,
+      allowedPathPrefixes: paths(IR_PAGES),
+      entrypoints: paths(IR_PAGES),
+      queryRules: { "/rules_detail.php": { id: /^\d{1,7}$/ } },
+      parser: "html-pages",
+      adapter: { kind: "html-pages", site: "ir", pages: IR_PAGES },
+      entityType: "page",
+    },
+    {
+      // 推廣教育組隸屬進修暨推廣部，併入該單位。課程頁沒有刊登日期，收為內容頁；課程下架後依消失規則停止提供。
+      ...base,
+      id: "dce-site-pages",
+      sourceUnit: "eec",
+      origin: "https://dce.ntpu.edu.tw",
+      homepageUrl: "https://dce.ntpu.edu.tw/",
+      newsUrlBase: "https://dce.ntpu.edu.tw",
+      allowedPathPrefixes: ["/page.php", "/list.php"],
+      entrypoints: ["/page.php", "/list.php"],
+      queryRules: { "/page.php": { id: /^[1-6]$/, ids: /^1$/ }, "/list.php": { p: /^\d{1,6}$/ } },
+      parser: "html-pages",
+      adapter: { kind: "html-pages", site: "dce", groups: [1, 2, 4, 5, 6, 3], courseGroup: 3, titlePrefix: "推廣教育組－" },
+      entityType: "page",
+    },
+  ];
+}
+
 function moduleCmsSources(unit: string, origin: string, site: "sw-module" | "crm-module", pages: Record<string, string>[], maxAgeDays?: number): SourceDefinition[] {
   const common = { sourceUnit: unit, sourceType: "official_web" as const, trustLevel: "official" as const, origin, enabled: true, fetch: { ...HTML_FETCH, methods: ["GET" as const] }, freshness: DAILY };
   return [
@@ -807,6 +907,8 @@ export const UNIT_NAMES: Record<string, string> = {
   pubfin: "財政暨金融研究中心",
   haishan: "海山學研究中心",
   ai4x: "跨域人工智慧前瞻研究中心",
+  beo: "雙語化學習辦公室",
+  ir: "校務研究辦公室",
 };
 
 /**
@@ -1526,6 +1628,7 @@ const WEB_SOURCES: SourceDefinition[] = [
   }),
   ...wpSources("up", "https://urbanplanning.ntpu.edu.tw", "up-wp", UP_PAGE_IDS),
   ...centerSources(),
+  ...officeSources(),
   ...wpSources("inrm", "https://inrm.ntpu.edu.tw", "inrm-wp", INRM_PAGE_IDS),
   {
     // 不動產系：公告七類與招生、學生、成果專區列表（GET npage 翻頁），內文 <區>_in.jsp

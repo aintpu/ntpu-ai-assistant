@@ -9,7 +9,9 @@ FAQ_OFFICES = {
     "oia": ("國際事務處", "Office of International Affairs", ("國際處", "國際事務", "交換生", "赴外交換", "來校交換", "雙聯學位", "學海", "境外生", "國際學人", "鳶飛國際")),
     "eec": ("進修暨推廣部", "Division of Continuing and Extension Education", ("進修推廣", "進修暨推廣", "進修學士班", "推廣教育", "進修教育", "隨班附讀", "碩士在職專班",
                                                                          # 臺北校區由進修推廣部管理（2026-10 月評估：場地租借、男一舍被分到總務處、學務處）
-                                                                         "臺北校區", "台北校區", "民生校區")),
+                                                                         "臺北校區", "台北校區", "民生校區",
+                                                                         # 推廣教育組網站的課程（2027-01-02 加入）
+                                                                         "推廣教育組", "推廣組", "學分班", "證照班")),
     "alu": ("校友中心", "Alumni Center", ("校友中心", "校友證", "校友會", "傑出校友", "校友電子報", "校友服務", "捐贈流程")),
     "sus": ("永續辦公室", "Sustainability Office", ("永續辦公室", "永續報告書", "永續發展目標", "sdgs", "usr", "碳盤查", "溫室氣體", "低碳運輸")),
     "edusp": ("高等教育深耕計畫辦公室", "Higher Education Sprout Project Office", ("高教深耕", "高等教育深耕", "深耕計畫", "深耕辦公室")),
@@ -148,6 +150,12 @@ MCP_ONLY_OFFICES = {
                 ("海山學研究中心", "海山學", "海山研究中心", "海山學中心", "三鶯走路節", "陶藝師的技藝與記憶", "臺北州檔案")),
     "ai4x": ("跨域人工智慧前瞻研究中心", "Research Center for Cross-Disciplinary AI (AI4X)",
              ("跨域人工智慧前瞻研究中心", "跨域人工智慧", "人工智慧前瞻研究中心", "ai4x", "ai4x中心", "ai前瞻中心")),
+    # 2027-01-02 加入（使用者指定）
+    "beo": ("雙語化學習辦公室", "Bilingual Education Office",
+            ("雙語化學習辦公室", "雙語辦公室", "雙語辦", "雙語化學習", "雙語化", "雙語計畫", "emi", "esap", "teemi", "emi課程", "emi教師培訓", "emi ta",
+             "培力英檢", "培力英語能力檢定", "英語能力檢定獎勵", "好事成雙")),
+    "ir": ("校務研究辦公室", "Office of Institutional Research",
+           ("校務研究辦公室", "校務研究中心", "校務研究", "校研辦", "institutional research")),
 }
 MCP_ONLY_OFFICE_NAMES = {code: spec[0] for code, spec in MCP_ONLY_OFFICES.items()}
 

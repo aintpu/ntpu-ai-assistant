@@ -1,5 +1,6 @@
 import { parse as parseHtml, type HTMLElement } from "node-html-parser";
 import { IngestionError } from "../../shared/errors";
+import { beoSite, irSite } from "./office-sites";
 import { clean, collectFiles, collegeId, collegeSite, COLLEGE_SITES, required, taiwanDate, wpSite, type HtmlSite, type ListItem } from "./html-sites";
 
 /**
@@ -215,4 +216,6 @@ export const CENTER_SITES = {
   "pubfin-html": pubfinSite(),
   "haishan-wp": wpSite("https://haishan.ntpu.edu.tw", "haishan"),
   "ai4x-html": ai4xSite(),
+  "beo-jsp": beoSite,
+  "ir-php": irSite,
 } satisfies Record<string, HtmlSite>;
