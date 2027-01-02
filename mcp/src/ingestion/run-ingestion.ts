@@ -189,6 +189,7 @@ async function ingestSource(
 
   const adapter = adapterFor(source);
   let listComplete = false;
+  let listedSince: string | undefined;
   let queue: Step[];
   if (adapter.plan) {
     // 要抓什麼由資料庫決定（例如公告附件）：沒輪到的仍存在、不算消失；全部處理完才算列表完整。
@@ -363,7 +364,10 @@ async function ingestSource(
           .join(", ")}`.slice(0, 500);
       }
       if (publishFailures > 0 && step.fatal) fatalFailure = true;
-      if (outcome.listComplete) listComplete = true;
+      if (outcome.listComplete) {
+        listComplete = true;
+        listedSince = outcome.listedSince;
+      }
       result.deferred += outcome.deferred ?? 0;
       queue.push(...(outcome.next ?? []));
     } catch (err) {
@@ -397,7 +401,7 @@ async function ingestSource(
   // 完整成功＝列表走完、每個請求都成功、沒有留到下一次的內文；只有完整成功才更新 last_success_at。
   // 連續逾時而提早停止時也不判斷：附件來源的 listComplete 在開始抓之前就可能是 true。
   if (listComplete && !fatalFailure && !stoppedUnreachable) {
-    result.missing += await store.markUnseen(source.id, runId, MISSING_RUNS_THRESHOLD, seenEntities);
+    result.missing += await store.markUnseen(source.id, runId, MISSING_RUNS_THRESHOLD, seenEntities, listedSince);
     await store.pruneQuarantine(source.id, runId, seenQuarantine);
   }
   const okSteps = result.fetched - failedSteps;

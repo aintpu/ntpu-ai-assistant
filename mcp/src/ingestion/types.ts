@@ -112,6 +112,11 @@ export interface HtmlNewsConfig {
     | "mis-wp";
   /** 每次執行最多抓幾則內文；其餘留到下一次（避免超過單次執行的子請求上限）。 */
   maxDetailsPerRun: number;
+  /**
+   * 只收最近幾天內刊登的公告；省略＝全部。列表須依日期由新到舊：整頁都早於期限就不再往後翻。
+   * 已收錄、後來超過期限的公告保留，不算從官網消失（之後也不再判斷它是否下架）。
+   */
+  maxAgeDays?: number;
   /** 內文多久沒重新驗證就要重抓。 */
   reverifyAfterSeconds: number;
   /** 疑似含個人資料的公告不收錄，記入隔離區（見 PersonalDataGuard）。 */

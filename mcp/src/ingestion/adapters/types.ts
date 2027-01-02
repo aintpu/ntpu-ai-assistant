@@ -53,6 +53,8 @@ export interface StepOutcome {
   seenIds?: string[];
   /** 已經走完整個列表；只有走完才判斷哪些資料從來源消失。 */
   listComplete?: boolean;
+  /** 列表只翻到這個刊登時間（ISO）：更早或沒有日期的資料沒看到也不算消失。 */
+  listedSince?: string;
   /** 需要重抓但超過單次上限、留到下一次的內文數。 */
   deferred?: number;
 }

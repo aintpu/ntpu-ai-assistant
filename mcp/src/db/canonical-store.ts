@@ -442,17 +442,24 @@ export class CanonicalStore {
 
   /**
    * 這次完整抓取沒看到的資料：累計 missing_runs，連續 threshold 次才標記 inactive。
-   * 不刪除任何資料（規格 06 §37）。
+   * 不刪除任何資料（規格 06 §37）。列表只翻到 listedSince 時，更早或沒有日期的資料無從判斷，不算消失。
    */
-  async markUnseen(sourceId: string, runId: string, threshold: number, seen: ReadonlySet<string>): Promise<number> {
+  async markUnseen(
+    sourceId: string,
+    runId: string,
+    threshold: number,
+    seen: ReadonlySet<string>,
+    listedSince?: string,
+  ): Promise<number> {
     // 先讀出這輪沒寫過的列，扣掉記憶體裡這輪看到的，只更新真的沒看到的（通常是少數）
     const { results } = await this.db
       .prepare(
         // 已是 inactive 的不再累加：狀態不會再變，原本每輪仍寫一次（staging 有資料累加到 8,000 多次）
         `SELECT id, stable_key FROM entities
-         WHERE source_id = ?1 AND status != 'inactive' AND (last_seen_run_id IS NULL OR last_seen_run_id != ?2)`,
+         WHERE source_id = ?1 AND status != 'inactive' AND (last_seen_run_id IS NULL OR last_seen_run_id != ?2)
+           AND (?3 IS NULL OR published_at >= ?3)`,
       )
-      .bind(sourceId, runId)
+      .bind(sourceId, runId, listedSince ?? null)
       .all<{ id: string; stable_key: string }>();
     const unseen = results.filter((r) => !seen.has(r.stable_key)).map((r) => r.id);
     let changed = 0;
