@@ -280,8 +280,23 @@ def apply_corrections(items):
     return out
 
 
+def drop_orphans(items):
+    """原始題被排除（時效已過、人工刪除）時，由它衍生的改寫題與追問題一併排除（2026-10 第二輪月評估：
+    108 學年甄試題已排除，但它的追問題「郵遞區號」還留著）。"""
+    ids = {i["id"] for i in items}
+    out = []
+    for i in items:
+        if i["type"] in ("paraphrase", "followup") and i["origin"].count(":") >= 2:
+            parent = i["origin"].split(":", 2)[2]
+            if parent.startswith(("OFF-", "REG-")) and parent not in ids:
+                FILTERED["原始題已排除的衍生題"] += 1
+                continue
+        out.append(i)
+    return out
+
+
 def main():
-    items = cap_unanswerable(apply_corrections(collect_seed() + load_generated()))
+    items = cap_unanswerable(drop_orphans(apply_corrections(collect_seed() + load_generated())))
     seen = Counter(i["id"] for i in items)
     dup = defaultdict(int)
     for i in items:  # 同一編號出現多次時加流水號，確保 id 唯一
